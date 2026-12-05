@@ -1,5 +1,13 @@
 # Does a third LLM judge improve GRPO rewards?
 
+Verifying a verifier of a verifier! Instead of just a second verifier verifying a first verifier, also have a third verifier verifying the second verifier of the first verifier! 
+
+DeepSeek and others showed that in LLM RLVR, when you have an LLM as a judge, you can also try a second LLM as a judge that judges the first LLM as a judge. 
+
+So I thought of adding a third LLM as a judge that judges the second judge that judges the first judge. 
+
+An experimental study of three recursive LLM judges as online GRPO rewards with exact evidence audits.
+
 A small language model solves numbered arithmetic problems. A second call judges the solution, a third checks that judgment, and a fourth checks the review. An exact integer evaluator can check each answer and each piece of evidence. We measure whether the final reviewer catches errors and whether its reward improves a solver trained with Group Relative Policy Optimization. [Preregistration](reports/preregistration.md)
 
 For example, a solver can give the right final answer to (4 + 3) × 2 while recording 8 in the first step. A reviewer can endorse the correct rejection and still give the wrong correction. [Compare the two trained solvers’ answers and each judge’s actual output](#what-did-the-solvers-and-judges-actually-write).
