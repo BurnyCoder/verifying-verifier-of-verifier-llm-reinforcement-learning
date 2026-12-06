@@ -45,7 +45,7 @@ def collapsed(summary, body):
     return f"<details>\n<summary>{summary}</summary>\n\n{body.strip()}\n\n</details>\n\n" if body.strip() else ""
 
 
-GLANCE_NOTE = ("These are descriptive comparisons on one training seed, each arm answering the same development "
+GLANCE_NOTE = ("These are descriptive, post hoc comparisons on one training seed, each arm answering the same development "
                "problems as its family's three-judge solver. Intervals resample problems within that seed and are not "
                "corrected for the number of comparisons; the two judge families are not compared with each other. "
                f"Pending rows have no finished development evaluation. [Preregistered primary comparison]"
@@ -567,7 +567,7 @@ def paper(data, date):
             line(escape(f"{name}. J1, J2 and J3 verdict scores were {', '.join(scores[:3])}. Visible and masked whole-pair scores were {', '.join(scores[3:5])}. Judge 3 fixes / new errors relative to Judge 2 were {scores[5]}."))
         for r in data["newer_judges"]["results"]:
             if not r.get("metrics"):
-                line(escape(f"{r['model']}: {r['result']}."))
+                line(escape(f"{r['model']}: {r['result'].rstrip('.')}."))
         for finding in interpretation(data["newer_judges"]):
             line(escape(finding))
     line(f"Model sizes, pinned weights, inclusion rules and the separate follow-up protocol are available in the <link href='{GITHUB}/blob/main/reports/newer-frozen-judges.md'>newer frozen judge protocol</link>. The calibrated final assessment includes paired depth and flat-vote contrasts, signed-difficulty, layout and length transfer, natural verdict changes and visible/masked evidence interventions.")
@@ -740,6 +740,12 @@ def build():
         ("Evaluate Judge 3 on natural reviews and paired evidence changes.", {"base","exact-j3","alt-exact-j3","alt-top-j3"} <= completed_final),
         ("Compare exact and top-down judge supervision and alternating training.", all(r.name in completed_dev for r in schedule if not r.name.rsplit("-",1)[-1].isdigit())),
         ("Resume the paused top-down two-judge solver (`top-depth2`) from its saved checkpoint.", "top-depth2" in completed_dev),
+        ("Train the three-judge, two-judge and flat solvers with seeds 29 and 43.",
+         all(r.name in completed_dev for r in schedule if r.seed != 17)),
+        ("Train the alternating top-down judges and solver (`alt-top-*`).",
+         all(r.name in completed_dev for r in schedule if r.name.startswith("alt-top"))),
+        ("Evaluate every finished checkpoint once on the sealed held-out problems.",
+         bool(completed_dev) and completed_dev <= completed_final),
         ("Release complete paired held-out results, positive and negative examples, and the reproducible analysis.",
          data["completed"] and "delta" in primary)]
     for label, done in milestones:

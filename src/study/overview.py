@@ -171,6 +171,12 @@ def pp(change):
             f"{100*change['interval'][0]:+.1f} to {100*change['interval'][1]:+.1f}")
 
 
+def gap(row):
+    """Short form of a row's paired difference from three judges: +90.62 [+78.1, +100.0]."""
+    c = row["change"]
+    return f"{100*c['delta']:+.2f} [{100*c['interval'][0]:+.1f}, {100*c['interval'][1]:+.1f}]"
+
+
 def score(row):
     return f"{row['correct']}/{row['n']}"
 
@@ -195,8 +201,9 @@ def highlights(data, table):
         if audit:
             text += (f" Replayed on the three-judge run's own training answers, Judge 3 fixed {audit['fixed']} of "
                      f"Judge 2's verdicts, introduced {audit['harmed']} errors and changed the relative GRPO credit "
-                     f"in {audit['changed_credit_groups']}/{audit['groups']} groups.")
-        bullets.append(text)
+                     f"in {audit['changed_credit_groups']}/{audit['groups']} groups. The replay swaps the reward on "
+                     "logged answers without retraining.")
+        bullets.append(text + " Single seed.")
     review = (data.get("depth_review") or [None])[0]
     deep, shallow = find.get(("original", "d3-17")), find.get(("original", "d2-17"))
     if deep and shallow and shallow["change"]:
@@ -209,8 +216,15 @@ def highlights(data, table):
             j2, j3 = review["same_answers_paid"]
             text += (f" On the same {review['n']:,} training answers, Judge 3 rewarded {100*j3['correct']/valid:.1f}% "
                      f"of correct and {100*j3['wrong']/wrong:.1f}% of wrong answers; Judge 2 rewarded "
-                     f"{100*j2['correct']/valid:.1f}% and {100*j2['wrong']/wrong:.1f}%. Post hoc diagnosis.")
-        bullets.append(text)
+                     f"{100*j2['correct']/valid:.1f}% and {100*j2['wrong']/wrong:.1f}%.")
+            late = {arm: review[arm]["quarters"][-1] for arm in ("two", "three")}
+            last = late["three"]
+            text += (f" In the last quarter of training, {last['correct']}/{last['n']} of the three-judge run's "
+                     f"samples were exactly correct, against {late['two']['correct']}/{late['two']['n']} for the "
+                     f"two-judge run, and Judge 3 rewarded {last['rewarded_wrong']} of its "
+                     f"{last['n']-last['correct']} wrong samples.")
+        seed = f" {review['seed']}" if review else ""
+        bullets.append(text + f" Single seed{seed}; post hoc diagnosis.")
     controls = [(find.get(("original", key)), label) for key, label in
                 (("oracle-17", "the exact checker"), ("hybrid-17", "Judge 3 gated by the checker"),
                  ("shuffle-17", "within-group shuffled Judge 3 rewards"))]
@@ -220,14 +234,17 @@ def highlights(data, table):
                        f"Qwen2.5-1.5B-Instruct judges and seed, the solver reached {score(oracle)} with the exact "
                        f"checker as reward (control) and {score(hybrid)} with Judge 3's verdict gated by the checker "
                        f"(ablation), against {score(shuffle)} with Judge 3's rewards shuffled within each group "
-                       f"(control) and {score(deep) if deep else 'no score'} with Judge 3 alone.")
+                       f"(control) and {score(deep) if deep else 'no score'} with Judge 3 alone. Paired differences "
+                       f"from Judge 3 alone, in percentage points with 95% intervals: exact checker {gap(oracle)}, "
+                       f"gated {gap(hybrid)}, shuffled {gap(shuffle)}. Single seed; each arm changes only the reward.")
     grid = next((g for g in data.get("matched_depth", []) if g["phase"] == "development"), None)
     stack = (grid or {}).get("stacks", {}).get("exact")
     if stack:
         bullets.append(f"**Negative: judges trained on exact labels learned to approve everything.** The fitted "
                        f"exact-label stack approved {', '.join(map(str, stack['approved']))} of {stack['n']} "
                        f"starting-solver answers at depths one, two and three, including "
-                       f"{', '.join(map(str, stack['false']))} of the {stack['invalid']} incorrect ones.")
+                       f"{', '.join(map(str, stack['false']))} of the {stack['invalid']} incorrect ones. Fixed-answer "
+                       "replay: the solver's answers stay fixed and only the judges change.")
     frozen = data.get("newer_judges") or {}
     if frozen.get("review"):
         records = {r["key"]: r for r in frozen["results"]}
@@ -239,7 +256,8 @@ def highlights(data, table):
                        f"against {c['visible']}/{c['n']} for {records['confirm-control']['model']} "
                        f"({100*estimate['delta']:+.2f} percentage points, paired 95% interval "
                        f"{100*estimate['ci'][0]:+.2f} to {100*estimate['ci'][1]:+.2f}). With the evidence masked, "
-                       f"both passed {w['masked']}/{w['n']} and {c['masked']}/{c['n']}.")
+                       f"both passed {w['masked']}/{w['n']} and {c['masked']}/{c['n']}. Fixed solver answers on a "
+                       "confirmation cohort specified before inference with these judges.")
     primary = data.get("primary", {})
     sizes = sorted({r["n"] for r in table if r["n"]})
     cohort = f" on {' or '.join(map(str, sizes))} problems" if sizes else ""

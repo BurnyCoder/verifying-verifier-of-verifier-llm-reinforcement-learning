@@ -134,15 +134,20 @@ def frozen_text(study):
             parts.append(f"{r['model']} · {r['status']}. {r['result'].rstrip('.')}.")
     if usage:
         parts.append("<details>\n<summary>Tokens and time used by each scored model file</summary>\n\n"+"\n\n".join(usage)+"\n\n</details>")
-    parts.extend(interpretation(study))
+    parts.extend(interpretation(study, collapse=True))
     return "\n\n".join(parts)
 
 
-def interpretation(study):
-    """Keep the matched confirmation distinct from the exploratory comparison of file conversions."""
+def interpretation(study, collapse=False):
+    """Keep the matched confirmation distinct from the exploratory comparison of file conversions.
+
+    collapse=True folds the conversion details into a markdown <details> block; the PDF keeps plain sentences.
+    """
     parts = [f"{f['file']} failed the GPU fit check before generating any answers. {f['reason']}." for f in study.get("fit_failures",[])]
     if study.get("conversions"):
-        parts += ["The comparison of two conversions of the same model was exploratory. Both used the same llama.cpp CUDA executable. The experiment varies each complete model file, so a specific conversion difference cannot be identified as the cause.",*study["conversions"]]
+        notes = ["The comparison of two conversions of the same model was exploratory. Both used the same llama.cpp CUDA executable. The experiment varies each complete model file, so a specific conversion difference cannot be identified as the cause.",*study["conversions"]]
+        parts += (["<details>\n<summary>Exploratory comparison of two conversions of the same model</summary>\n\n"
+                   +"\n\n".join(notes)+"\n\n</details>"] if collapse else notes)
     decision = study["decision"]
     if decision:
         if decision.get('original_completed_selection'):
