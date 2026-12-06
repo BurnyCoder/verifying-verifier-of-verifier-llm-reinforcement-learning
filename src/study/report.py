@@ -2,8 +2,7 @@
 
 from collections import defaultdict
 from datetime import datetime
-from math import sqrt
-from statistics import NormalDist, mean
+from statistics import mean
 from zoneinfo import ZoneInfo
 
 from .analysis import evidence_fields, paired_comparison, paired_primary, replay_metrics
@@ -17,26 +16,76 @@ from .learning_review import check_release, review_text
 from .inventory import GUIDE, HEADERS, grouped, inventory, inventory_markdown
 from .frozen_report import collect_frozen, confirmation_headline, confirmation_review_text, depth_rows as frozen_rows, experiment_pages, frozen_text, interpretation, plot_scores
 from .matched_tables import accuracy_grid, grid_markdown
-from . import online_report
+from . import online_report, overview, visual_summary
+from .overview import replace_region, wilson
 from .records import named_values
 from .storage import ORIGINAL_RESULTS, ROOT, atomic, read_json, rows, write_json
 from .tables import contrast_rows, markdown, rate as percent, run_evidence, training_method
 
 DOCS = ROOT / "docs"
 REPORTS = ROOT / "reports"
+# Absolute image URLs render both on GitHub and on the Hugging Face dataset card, which publish.py builds from README.md.
+RAW = f"{GITHUB}/raw/refs/heads/main/docs/assets/"
+
+
+def image(name, alt):
+    """Markdown image for a generated asset, or nothing when this build did not draw it."""
+    return f"![{alt}]({RAW}{name})\n\n" if (DOCS/"assets"/name).is_file() else ""
+
+
+def side_by_side(*pictures):
+    """Up to two generated figures in one row; each opens at full resolution when clicked."""
+    cells = "".join(f'<td width="50%"><a href="{RAW}{name}"><img src="{RAW}{name}" alt="{alt}"></a></td>'
+                    for name, alt in pictures if (DOCS/"assets"/name).is_file())
+    return f"<table><tr>{cells}</tr></table>\n\n" if cells else ""
+
+
+def collapsed(summary, body):
+    """Keep long detail in the README without making readers scroll past it."""
+    return f"<details>\n<summary>{summary}</summary>\n\n{body.strip()}\n\n</details>\n\n" if body.strip() else ""
+
+
+GLANCE_NOTE = ("These are descriptive comparisons on one training seed, each arm answering the same development "
+               "problems as its family's three-judge solver. Intervals resample problems within that seed and are not "
+               "corrected for the number of comparisons; the two judge families are not compared with each other. "
+               f"Pending rows have no finished development evaluation. [Preregistered primary comparison]"
+               f"({GITHUB}/blob/main/reports/preregistration.md) · [Run matrix]({GITHUB}/blob/main/reports/planned-runs.md)")
+
+
+def highlight_region(data):
+    """README text between the HIGHLIGHTS markers: findings, one-picture summaries, the animation and the design."""
+    text = overview.highlights(data, data["glance"])
+    pictures = side_by_side(("twitter-summary.png", "The study in one image, sized for an X/Twitter post"),
+                            ("poster.png", "NeurIPS-style poster of the study"))
+    if pictures:
+        text += ("## The study in one picture\n\n" + pictures +
+                 "Left: summary card for an X/Twitter post. Right: conference poster. Click an image for full size.\n\n")
+    review = (data["depth_review"] or [{}])[0]
+    example = review.get("credit_example")
+    if example and (DOCS/"assets/walkthrough.gif").is_file():
+        text += ("## Animated walkthrough\n\n" + image("walkthrough.gif", "Animated replay of one logged GRPO update") +
+                 f"The animation replays logged update {example['update']} of the seed-{review['seed']} three-judge run "
+                 "with Qwen2.5-1.5B-Instruct judges: the problem, the four sampled answers, the exact checker, the rewards "
+                 "Judge 2 and Judge 3 gave, the GRPO credit each reward produces, and the whole-run totals. "
+                 f"[MP4 video]({RAW}walkthrough.mp4)\n\n")
+    return text + "## Architecture\n\n" + image("architecture.png", "Training loop: solver, three recursive judges, "
+                                                "exact checker, reward rule and GRPO update")
+
+
+def concrete_links(data):
+    """Point to the literal model outputs that stay in their narrative sections, so no table is printed twice."""
+    links = []
+    if data["depth_review"]:
+        links += ["[Both trained solvers' answers with each judge's literal report](#what-did-the-solvers-and-judges-actually-write)",
+                  "[The four answers and rewards behind one logged update](#what-changed-during-training)"]
+    if data["matched_depth"]:
+        links.append("[Every verdict Judge 3 changed on the starting solver's answers](#development-judge-verdict-accuracy)")
+    links.append(f"[Interactive explorer with every judge report]({PAGES})")
+    return " · ".join(links) + "\n\n"
 
 
 def fraction(records, key):
     return mean(r[key] for r in records) if records else None
-
-
-def wilson(proportion, n):
-    """Wilson score endpoints for a descriptive binomial proportion on distinct problems."""
-    z=NormalDist().inv_cdf(.975)
-    denominator=1+z*z/n
-    center=(proportion+z*z/(2*n))/denominator
-    radius=z*sqrt(proportion*(1-proportion)/n+z*z/(4*n*n))/denominator
-    return max(0.0,center-radius),min(1.0,center+radius)
 
 
 def collect():
@@ -143,6 +192,7 @@ def collect():
                 online_solvers=online_report.collect_online(ORIGINAL_RESULTS/"new-judges"),
                 solver_fit=fit, solver_fit_assessment=online_report.fit_assessment(fit),
                 newer_judges=collect_frozen(ORIGINAL_RESULTS/"new-judges"), matched_depth=accuracy_grid(source,profile),
+                glance=overview.glance_rows(overview.solver_scores(source, ORIGINAL_RESULTS)),
                 **contrasts, planned=registered,
                 learnability=learning, profile=profile, original_development=archive,
                 budget=read_json(source/"budget.json"), sealed=(source/"seal.json").is_file(),
@@ -159,46 +209,31 @@ def figures(data):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib.patches import FancyBboxPatch
+    from matplotlib.patches import Patch
 
     dest = DOCS/"assets"
     dest.mkdir(parents=True, exist_ok=True)
     plot_scores(data["newer_judges"],dest/"frozen-judge-scores.png")
     online_report.plot_online(data["online_solvers"],dest/"online-solvers.png")
     learning_figure(data["learnability"],dest/"learnability.png")
+    # Architecture, X/Twitter card, poster and the animated walkthrough share one module and palette.
+    visual_summary.draw_all(data["glance"], data, dest)
     colors = ("#1e5260", "#177267", "#b65127")
-    fig, ax = plt.subplots(figsize=(11, 2.45))
-    ax.set(xlim=(0, 11), ylim=(0, 2.5))
-    ax.axis("off")
-    for i, (title, sub) in enumerate((("Solver","step values"),("Judge 1","solution evidence"),
-                                      ("Judge 2","review of Judge 1"),("Judge 3","review of Judge 2"))):
-        x = .15+2.75*i
-        ax.add_patch(FancyBboxPatch((x, .88), 2.15, .95, boxstyle="round,pad=.07",
-                                    fc="#e8f3f1", ec=colors[0], linewidth=1.5))
-        ax.text(x+1.075, 1.49, title, ha="center", fontsize=13, weight="bold", color=colors[0])
-        ax.text(x+1.075, 1.1, sub, ha="center", fontsize=10)
-        if i < 3:
-            ax.annotate("", (x+2.65, 1.35), (x+2.23,1.35), arrowprops={"arrowstyle":"->","color":colors[0]})
-    ax.text(.12,2.2,"Each reviewer receives the original problem, solver trace and all preceding reports.",
-            fontsize=10,color=colors[0])
-    ax.plot([9.475,9.475,1.225],[.81,.50,.50],color=colors[1],linewidth=1.3)
-    ax.annotate("",(1.225,.82),(1.225,.48),arrowprops={"arrowstyle":"->","color":colors[1]})
-    ax.text(5.35,.51,"Final solution bit supplies the solver’s GRPO reward",ha="center",va="center",
-            fontsize=9.5,color=colors[1],bbox={"facecolor":"white","edgecolor":"none","pad":2})
-    ax.text(.12,.09,"The independent checker labels every field and supplies the exact and hybrid reward arms.",
-            fontsize=9.5, color=colors[0])
-    fig.tight_layout()
-    fig.savefig(dest/"architecture.png", dpi=150, bbox_inches="tight")
-    plt.close(fig)
     scored = [r for r in data["runs"] if r["dev"] is not None and r["role"] == "solver"]
     if scored:
-        fig, ax = plt.subplots(figsize=(8, max(2.8,.33*len(scored)+1)))
+        fig, ax = plt.subplots(figsize=(8, max(2.8,.33*len(scored)+1.6)))
         rates=[r["dev"] for r in scored]
         intervals=[wilson(r["dev"],r["dev_n"]) for r in scored]
         errors=[[max(0.0,p-lo) for p,(lo,hi) in zip(rates,intervals,strict=True)],
                 [max(0.0,hi-p) for p,(lo,hi) in zip(rates,intervals,strict=True)]]
-        ax.barh([r["name"] for r in scored], rates, color=colors[1],xerr=errors,capsize=3)
+        # Colour each bar by its registered role in the design (overview.ARMS); unregistered runs stay grey.
+        roles = {a.key: a.role for a in overview.ARMS if a.family == "original"}
+        palette = {**visual_summary.ROLE_COLORS, None: "#b9c3c1"}
+        ax.barh([r["name"] for r in scored], rates, color=[palette[roles.get(r["name"])] for r in scored],
+                xerr=errors, capsize=3)
         ax.set(xlim=(0,1), xlabel="Complete-trace development accuracy with 95% Wilson intervals")
+        ax.legend(handles=[Patch(color=c, label=k) for k, c in visual_summary.ROLE_COLORS.items()],
+                  loc="lower center", bbox_to_anchor=(.5, 1.0), ncol=4, frameon=False)
         ax.invert_yaxis()
         fig.tight_layout()
         fig.savefig(dest/"outcomes.png", dpi=140)
@@ -325,7 +360,10 @@ def paper(data, date):
         line(escape(online_report.conclusion(data["online_solvers"])))
     line("Motivation and related work","Heading2")
     line("Wen et al. studied third-order pairwise critique and reward-model-guided best-of-N selection [1]. DeepSeekMath-V2 used a learned meta-verifier to review identified proof defects [2]. Our intervention uses the terminal solution verdict as an online policy reward and tests the review itself through an exact counterfactual. Comparing a chain with three independent votes measures the contribution of reviewing previous claims at a comparable generation budget.")
-    story.append(Image(str(DOCS/"assets/architecture.png"), width=164*mm, height=37*mm))
+    from reportlab.lib.utils import ImageReader
+    # Keep the drawn aspect ratio; the figure is regenerated by visual_summary.architecture().
+    w,h=ImageReader(str(DOCS/"assets/architecture.png")).getSize()
+    story.append(Image(str(DOCS/"assets/architecture.png"), width=164*mm, height=164*mm*h/w))
     line("Methods","Heading2")
     line("The Reasoning Gym-derived sampler produces signed-integer expression trees [3]. Each operation has a numbered result. A report names the first erroneous step and its correction, following the first-error formulation used by ProcessBench [4]. An audit identifies the first erroneous field in the previous report, its replacement, and the final verdict on the original solution. A correct final value with a wrong intermediate step fails the complete-trace metric.")
     line("Policies share the pinned Qwen2.5-1.5B-Instruct backbone and use separate NF4/LoRA role configurations. GRPO uses four samples per prompt, group-scaled rewards, a clipped ratio, and a zero KL coefficient [5]. Solver-only, judge-only and alternating stages isolate which component learns. The control arms use depth one, depth two, a three-vote panel, exact outcomes, exact-gated learned rewards, and within-group shuffled rewards.")
@@ -604,7 +642,8 @@ def build():
         status += f" Every arm uses {profile['family']} problems and {profile['style']} prompts."
     if "delta" in primary:
         status += f" Difference {100*primary['delta']:.2f} percentage points, conditional 95% interval [{100*primary['ci'][0]:.2f}, {100*primary['ci'][1]:.2f}]."
-    summary = status+"\n\n"+score
+    # Everything after the run table; summary.md prints the table inline and README.md collapses it.
+    summary = ""
     if data["depth_review"]:
         summary += f"\n\n[How the third judge changed actual training rewards and worked examples]({GITHUB}/blob/main/reports/reviews/depth-diagnosis.md)."
         seed = data["depth_review"][0]["seed"]
@@ -632,9 +671,13 @@ def build():
     for run in data["runs"]:
         if run["name"] in ("base","d3-17") and run["completed_development"]:
             label = "Untrained solver" if run["name"]=="base" else "First three-judge-trained solver"
+            bad = run["dev_malformed"]
+            malformed = ("It wrote no malformed outputs." if not bad else
+                         f"Of its {bad} malformed output{'s'*(bad!=1)}, {run['dev_named_correct']} contained all correct "
+                         "numbers as named assignments.")
             summary += (f"\n\n**{label}.** Every step was correct on {run['dev_correct_n']} of {run['dev_n']} development problems. "
-                        f"Of {run['dev_malformed']} malformed outputs, {run['dev_named_correct']} contained all correct numbers as named assignments. "
-                        f"Judge 3 corrected {run['fixed']} of Judge 2’s verdicts and introduced {run['harmed']} errors on these traces.")
+                        f"{malformed} Judge 3 corrected {run['fixed']} of Judge 2’s verdicts and introduced "
+                        f"{run['harmed']} error{'s'*(run['harmed']!=1)} on these traces.")
     comparisons = list(contrast_rows(data))
     if comparisons:
         summary += "\n\n" + markdown(["Contrast", "Seed", "Difference (pp)", "95% lower", "95% upper"], comparisons)
@@ -651,17 +694,20 @@ def build():
     headline = confirmation_headline(data['newer_judges'])
     highlight = f"**Independent frozen-judge confirmation.** {headline}\n\n" if headline else ""
     online_summary = online_report.online_text(data["online_solvers"])
-    if (DOCS/"assets/online-solvers.png").is_file():
-        online_summary += f"![Exact solver accuracy and the fraction of groups with mixed rewards]({GITHUB}/raw/refs/heads/main/docs/assets/online-solvers.png)\n\n"
-    online_summary += online_report.solver_examples(data["online_solvers"] or {}) + online_report.fit_text(data["solver_fit"])
+    online_figure = image("online-solvers.png", "Exact solver accuracy and the fraction of groups with mixed rewards")
+    solver_examples = online_report.solver_examples(data["online_solvers"] or {})
+    precision = online_report.fit_text(data["solver_fit"])
     if data["solver_fit"]:
         atomic(REPORTS/"reviews/solver-precision.md",online_report.fit_review(ORIGINAL_RESULTS/"solver-fit",data["solver_fit"]))
-        online_summary += f"[Precision trials, paired arithmetic scores and the actual optimizer groups]({GITHUB}/blob/main/reports/reviews/solver-precision.md).\n\n"
+        precision += f"[Precision trials, paired arithmetic scores and the actual optimizer groups]({GITHUB}/blob/main/reports/reviews/solver-precision.md).\n\n"
     online_review = online_report.paired_review(data["online_solvers"] or {})
+    review_link = ""
     if online_review:
         atomic(REPORTS/"reviews/online-solvers.md",online_review)
-        online_summary += f"[Paired effects and independent reward checks]({GITHUB}/blob/main/reports/reviews/online-solvers.md).\n\n"
-    highlight = online_summary + highlight
+        review_link = f"[Paired effects and independent reward checks]({GITHUB}/blob/main/reports/reviews/online-solvers.md).\n\n"
+    # Reports and experiment notes keep the online results in one block; README.md spreads them over sections.
+    online_full = online_summary + online_figure + solver_examples + precision + review_link
+    story = online_full + highlight
     if data['newer_judges'].get('review'):
         atomic(REPORTS/'reviews/frozen-confirmation.md',confirmation_review_text(data['newer_judges']))
         frozen_summary += f"\n\n[Case identities, selection and interval audit]({GITHUB}/blob/main/reports/reviews/frozen-confirmation.md)."
@@ -683,20 +729,9 @@ def build():
         ledger_links += (f" · [Paused solver checkpoint, update {paused['checkpoint_step']}]"
                          f"(https://huggingface.co/{paused['repo']}/tree/{paused['revision']}/{paused['path']})")
     atomic(REPORTS/"run-inventory.md","# Run inventory\n\n"+ledger+"\n\n"+ledger_links+"\n")
-    atomic(REPORTS/"summary.md","# Study summary\n\n"+highlight+ledger_links+"\n\n"+grid_text.replace("(reports/matched-depth-protocol.md)","(matched-depth-protocol.md)")+
-           summary.replace("(reports/learnability.md)","(learnability.md)")+trajectory_note+"\n\n"+explanation+" [Preregistration](preregistration.md).\n\n"+frozen_summary+"\n\n## Run inventory\n\n"+ledger+"\n")
+    atomic(REPORTS/"summary.md","# Study summary\n\n"+story+ledger_links+"\n\n"+grid_text.replace("(reports/matched-depth-protocol.md)","(matched-depth-protocol.md)")+
+           (status+"\n\n"+score+summary).replace("(reports/learnability.md)","(learnability.md)")+trajectory_note+"\n\n"+explanation+" [Preregistration](preregistration.md).\n\n"+frozen_summary+"\n\n## Run inventory\n\n"+ledger+"\n")
     readme = (ROOT/"README.md").read_text(encoding="utf-8")
-    pre, tail = readme.split("<!-- RESULTS:START -->",1)
-    _, post = tail.split("<!-- RESULTS:END -->",1)
-    assets = "![Study architecture](docs/assets/architecture.png)\n\n"
-    if (DOCS/"assets/learnability.png").exists():
-        assets += "![Learning validation for the exact-reward and shuffled controls](docs/assets/learnability.png)\n\n"
-    if "delta" in primary:
-        assets += "![Conditional paired held-out effects](docs/assets/paired-outcomes.png)\n\n"
-    if (DOCS/"assets/outcomes.png").exists():
-        assets += "![Development solver accuracy](docs/assets/outcomes.png)\n\n"
-    if (DOCS/"assets/examples.png").exists():
-        assets += "![Model outputs and exact labels on a common development problem](docs/assets/examples.png)\n\n"
     completed_dev = {r["name"] for r in data["runs"] if r["completed_development"]}
     completed_final = {r["name"] for r in data["runs"] if r["completed_final"]}
     schedule = matrix(profile)
@@ -704,16 +739,27 @@ def build():
         ("Complete the frozen-judge solver comparison.", all(r.name in completed_dev for r in schedule if r.name.rsplit("-",1)[-1].isdigit())),
         ("Evaluate Judge 3 on natural reviews and paired evidence changes.", {"base","exact-j3","alt-exact-j3","alt-top-j3"} <= completed_final),
         ("Compare exact and top-down judge supervision and alternating training.", all(r.name in completed_dev for r in schedule if not r.name.rsplit("-",1)[-1].isdigit())),
+        ("Resume the paused top-down two-judge solver (`top-depth2`) from its saved checkpoint.", "top-depth2" in completed_dev),
         ("Release complete paired held-out results, positive and negative examples, and the reproducible analysis.",
          data["completed"] and "delta" in primary)]
     for label, done in milestones:
         marker="- [x] " if done else "- [ ] "
-        post=post.replace("- [ ] "+label,marker+label).replace("- [x] "+label,marker+label)
-    diagnostic = readme_depth(data)
-    if diagnostic:
-        diagnostic += "## Study results\n\n"
-    inline_inventory = ("<details>\n<summary>All runs, their results, and what is still scheduled</summary>\n\n"+ledger+"\n\n</details>\n\n")
-    atomic(ROOT/"README.md",pre+"<!-- RESULTS:START -->\n"+highlight+ledger_links+"\n\n"+inline_inventory+grid_text+frozen_summary+"\n\n"+diagnostic+assets+summary+f"\n\n[Interactive results explorer]({PAGES}) · [Paper](reports/paper.pdf)\n<!-- RESULTS:END -->"+post)
+        readme=readme.replace("- [ ] "+label,marker+label).replace("- [x] "+label,marker+label)
+    # README order: one role-labelled table, concrete outputs, then every detailed section with its heading unchanged.
+    glance = ("## Results at a glance\n\n"+overview.glance_markdown(data["glance"])+"\n\n"+GLANCE_NOTE+"\n\n"+
+              side_by_side(("online-solvers.png","Exact solver accuracy with frozen Qwen3.5-4B judges and the fraction of groups with mixed rewards"),
+                           ("outcomes.png","Development solver accuracy for every arm, coloured by role")))
+    concrete = ("## Concrete inputs and outputs\n\n"+solver_examples+
+                image("examples.png","Every run's output on one common development problem, against the exact steps")+concrete_links(data))
+    study_results = ("## Study results\n\n"+image("learnability.png","Learning validation for the exact-reward and shuffled controls")+
+                     (image("paired-outcomes.png","Conditional paired held-out effects") if "delta" in primary else "")+
+                     status+"\n\n"+collapsed("Updates and development and held-out accuracy for every run", score)+summary.lstrip("\n"))
+    results = (glance+concrete+online_summary+review_link+collapsed("Solver precision and pretraining-only hardware checks", precision)+
+               highlight+ledger_links+"\n\n"+collapsed("All runs, their results, and what is still scheduled", ledger)+
+               grid_text+frozen_summary+"\n\n"+readme_depth(data)+study_results+
+               f"\n\n[Interactive results explorer]({PAGES}) · [Paper](reports/paper.pdf)")
+    readme = replace_region(readme, "HIGHLIGHTS", highlight_region(data), required=False)
+    atomic(ROOT/"README.md", replace_region(readme, "RESULTS", results))
     experiments=REPORTS/"experiments"
     notes=[]
     methods=[]
@@ -758,13 +804,13 @@ def build():
     references+="".join(f"\n- [Original {r['name']}]({r['name']}/experiment.md)" for r in data["original_development"])
     references+="".join(f"\n- [Hardware trial with {r['model']} at {r['precision'].upper()}](solver-fit/{r['key']}/experiment.md)" for r in data["solver_fit"])
     methods_table=markdown(["Run","Role","Reward","Seed","Problem source","Dev. parsed","Dev. exact","Held-out exact"],methods)
-    atomic(experiments/"experiments.md","# Experiment index\n\n"+online_summary+ledger_links+"\n\nThe original and calibrated training comparisons use grouped reinforcement learning with one active LoRA adapter on Qwen2.5-1.5B-Instruct. The solver predicts values in signed-integer expression trees. Judges predict evidence records about earlier outputs. A parsed output supplies the required number of integers. An exact output also gets every field right. The hardware trials state the backbone and storage precision for each disposable update.\n\n"+methods_table+"\n\n[Update counts and sample sizes](../summary.md) · [Objectives and curricula](../planned-runs.md) · [Analysis protocol](../preregistration.md)\n\n"+references+"\n")
+    atomic(experiments/"experiments.md","# Experiment index\n\n"+online_full+ledger_links+"\n\nThe original and calibrated training comparisons use grouped reinforcement learning with one active LoRA adapter on Qwen2.5-1.5B-Instruct. The solver predicts values in signed-integer expression trees. Judges predict evidence records about earlier outputs. A parsed output supplies the required number of integers. An exact output also gets every field right. The hardware trials state the backbone and storage precision for each disposable update.\n\n"+methods_table+"\n\n[Update counts and sample sizes](../summary.md) · [Objectives and curricula](../planned-runs.md) · [Analysis protocol](../preregistration.md)\n\n"+references+"\n")
     link_to_findings = "[Frozen judge comparisons and independent confirmation](new-judges/learnings.md).\n\n" if findings else ""
-    atomic(experiments/"learnings.md","# Experimental learnings\n\n"+online_summary+link_to_findings+("\n".join(notes) or "No experimental observations yet.")+"\n")
+    atomic(experiments/"learnings.md","# Experimental learnings\n\n"+online_full+link_to_findings+("\n".join(notes) or "No experimental observations yet.")+"\n")
     core=[r for r in data["runs"] if r["name"]!="base" and not r["diagnostic"] and not r["supplemental"]]
     complete=sum(r["completed_final"] for r in core)
     trained=sum(r["updates"] is not None for r in core)
-    activity = [online_summary.rstrip(), ledger_links] if online_summary else [ledger_links]
+    activity = [online_full.rstrip(), ledger_links] if online_full else [ledger_links]
     operations=read_json(ORIGINAL_RESULTS/"run-snapshot.json",{})
     if operations.get("campaign")=="deferred":
         activity.append("The unfinished original optimizer blocks and their sealed evaluation were deferred. "

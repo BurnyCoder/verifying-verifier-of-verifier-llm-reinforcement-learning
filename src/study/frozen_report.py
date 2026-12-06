@@ -124,12 +124,16 @@ def frozen_text(study):
         parts += ["Every depth grades the same solver responses within a cohort. A visible-pair success requires both complete audit records and the exact numerical correction. Each balanced problem contributes one valid trace and one invalid trace. The last column counts Judge 2 errors that Judge 3 fixed, followed by correct Judge 2 verdicts that Judge 3 overturned.",markdown(HEAD,records)]
     else:
         parts.append("No completed fixed-trace score has been released.")
+    usage = []
     for r in study["results"]:
         if r.get("metrics"):
             costs = r["cost"]
-            parts.append(f"{r['model']} ({r['phase']}, {r['file']}) used {costs['input_tokens']:,} input and {costs['output_tokens']:,} output tokens in {costs['elapsed_seconds']:.1f} seconds of end-to-end calls.")
+            usage.append(f"{r['model']} ({r['phase']}, {r['file']}) used {costs['input_tokens']:,} input and {costs['output_tokens']:,} output tokens in {costs['elapsed_seconds']:.1f} seconds of end-to-end calls.")
         else:
-            parts.append(f"{r['model']} · {r['status']}. {r['result']}.")
+            # Unscored runs stay visible: an archived or stopped deployment is itself a result.
+            parts.append(f"{r['model']} · {r['status']}. {r['result'].rstrip('.')}.")
+    if usage:
+        parts.append("<details>\n<summary>Tokens and time used by each scored model file</summary>\n\n"+"\n\n".join(usage)+"\n\n</details>")
     parts.extend(interpretation(study))
     return "\n\n".join(parts)
 
