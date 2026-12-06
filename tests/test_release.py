@@ -13,7 +13,8 @@ from study.storage import write_json
 
 def test_full_release_from_synthetic_raw_records(tmp_path):
     results=tmp_path/"results"
-    (tmp_path/"README.md").write_text("Fixture\n<!-- RESULTS:START -->\n<!-- RESULTS:END -->\n",encoding="utf-8")
+    (tmp_path/"README.md").write_text("Fixture\n<!-- HIGHLIGHTS:START -->\n<!-- HIGHLIGHTS:END -->\nHand-written\n"
+                                      "<!-- RESULTS:START -->\n<!-- RESULTS:END -->\n",encoding="utf-8")
     natural=dict(key="fixture-common",expression="(2+3)*4",problem=["s1 = 2 + 3","s2 = s1 * 4"],
                  trace="5,20",expected_values=[5,20],correct=1,final_correct=1,malformed=False,split="dev",
                  reports=["1,0,20","1,0,20,1,0,20","1,0,20,1,0,20"],votes=["1,0,20"]*3,verdicts=[1]*3,
@@ -57,11 +58,26 @@ def test_full_release_from_synthetic_raw_records(tmp_path):
     paper=PdfReader(tmp_path/"reports/paper.pdf")
     assert "AI statement" in paper.pages[-1].extract_text()
     assert "D3" in (tmp_path/"reports/summary.md").read_text(encoding="utf-8")
+    readme=(tmp_path/"README.md").read_text(encoding="utf-8")
+    assert "Hand-written" in readme and "## Key results" in readme and "## Results at a glance" in readme
+    assert_media_match_readme(tmp_path)
     # Regenerating from a second, empty results directory must not show the previous study's plots.
     env["STUDY_RESULTS"]=str(tmp_path/"empty-results")
     subprocess.run([sys.executable,"-m","study.cli","report"],cwd=tmp_path,env=env,check=True,capture_output=True)
     assert not (tmp_path/"docs/assets/paired-outcomes.png").exists()
     assert "outcomes.png" not in (tmp_path/"README.md").read_text(encoding="utf-8")
+    for name in ("twitter-summary.png","poster.png","walkthrough.gif","walkthrough.mp4"):
+        assert not (tmp_path/"docs/assets"/name).exists()
+    assert_media_match_readme(tmp_path)
+
+
+def assert_media_match_readme(root):
+    """README images use absolute URLs (they also render on the Hugging Face card) and name only drawn files."""
+    readme=(root/"README.md").read_text(encoding="utf-8")
+    assert "](docs/assets/" not in readme and 'src="docs/assets/' not in readme
+    assert (root/"docs/assets/architecture.png").stat().st_size>1000
+    for name in ("architecture.png","twitter-summary.png","poster.png","walkthrough.gif","walkthrough.mp4"):
+        assert ((root/"docs/assets"/name).exists())==(f"docs/assets/{name}" in readme), name
 
 
 def test_learning_figure_contains_only_observed_conditions_and_is_removed_when_empty(tmp_path):

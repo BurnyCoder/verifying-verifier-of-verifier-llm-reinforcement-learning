@@ -68,6 +68,7 @@ def accuracy_grid(root,profile):
         if (len(base),len(shared)) != ((32,32) if is_dev else (2048,128)):
             raise ValueError(f"Incomplete base cohort for the {phase} tables")
         solver_table,judge_table = [],[]
+        stacks = {}
         valid = sum(r["correct"] for r in shared)
         changed = [r for r in shared if r["verdicts"][1] != r["verdicts"][2]]
         fixes = sum(r["verdicts"][2] == r["correct"] for r in changed)
@@ -110,6 +111,8 @@ def accuracy_grid(root,profile):
                     raise ValueError(f"Identical trained Judge 1 reports differ across {route} conditions")
                 approved = [sum(r["verdicts"][i] for r in records) for i in range(3)]
                 inaccurate = [sum(r["verdicts"][i] and not r["correct"] for r in records) for i in range(3)]
+                # Structured approvals for the README highlights; the sentence below reports the same counts.
+                stacks[route] = dict(approved=approved, false=inaccurate, n=len(records), invalid=len(records)-valid)
                 stack_label = "stack trained on exact labels" if route=="exact" else "stack trained top-down"
                 if all(n==len(records) for n in approved):
                     notes.append(f"The {stack_label} approved all {len(records)} answers at every depth, "
@@ -126,7 +129,7 @@ def accuracy_grid(root,profile):
             judge_table.append([label+" · all participating judges trained",*fitted])
         frozen_changes = [{k: r[k] for k in ("key","expression","trace","expected_values","correct","reports","verdicts")}
                           for r in changed]
-        grids.append(dict(phase=phase,solver=solver_table,judge=judge_table,solver_n=len(base),judge_n=len(shared),
+        grids.append(dict(phase=phase,solver=solver_table,judge=judge_table,solver_n=len(base),judge_n=len(shared),stacks=stacks,
                           frozen_changes=frozen_changes, solver_note=shallow_feedback_note(root) if is_dev else "",
                           frozen_solver=cell(sum(r["correct"] for r in base),len(base)),judge_note=" ".join(notes)))
     return grids

@@ -5,7 +5,7 @@ import re
 from collections import Counter
 from itertools import batched, combinations
 
-from .design import SEEDS
+from .design import GITHUB, SEEDS
 from .domain import Problem
 from .learning_review import execute_steps
 from .paired_examples import differing_examples, explain_report, outcome_counts, output_table, pair_saved_outputs, report_key
@@ -317,7 +317,7 @@ def readme_depth(data):
         "Each column pair below splits the assigned rewards by the independent arithmetic grade. All four "
         "training quarters use the same question schedule across runs, and each solver samples its own answers.",
         quarter_table(r), late_rewards(r),
-        "![Fraction of training answers exactly correct and fraction rewarded in each quarter for both solvers](docs/assets/depth-trajectory.png)"]
+        f"![Fraction of training answers exactly correct and fraction rewarded in each quarter for both solvers]({GITHUB}/raw/refs/heads/main/docs/assets/depth-trajectory.png)"]
     matched = r["matched_training"]
     sections.append(f"We also compared the **two actual training runs** while matching the prompt, all four solver "
                     f"texts and all Judge 1 and Judge 2 reports word for word. This held at {len(matched['matched'])}/"
