@@ -535,16 +535,25 @@ def plot_online(study, path):
     import matplotlib.pyplot as plt
     fig,axes = plt.subplots(1,2,figsize=(10,3.8),layout="constrained")
     base=study["base"]
-    def bars(ax, labels, pairs, colors, title):
+    def bars(ax, labels, pairs, colors, title, intervals=False):
         scales=[100*x/n for x,n in pairs]
-        rectangles=ax.bar(labels,scales,color=colors)
-        ax.set(ylim=(0,110),ylabel="Percent", title=title,yticks=[0,25,50,75,100])
-        ax.bar_label(rectangles,labels=[f"{x}/{n}" for x,n in pairs],padding=3)
+        errors=None
+        if intervals:
+            # Wilson 95% intervals over distinct development problems; training groups share a policy, so none there.
+            from .overview import wilson
+            bounds=[wilson(x/n,n) for x,n in pairs]
+            errors=[[s-100*lo for s,(lo,_) in zip(scales,bounds,strict=True)],
+                    [100*hi-s for s,(_,hi) in zip(scales,bounds,strict=True)]]
+        rectangles=ax.bar(labels,scales,color=colors,yerr=errors,capsize=4)
+        ax.set(ylim=(0,115),ylabel="Percent", title=title,yticks=[0,25,50,75,100])
+        tops=[s+(errors[1][i] if errors else 0) for i,s in enumerate(scales)]
+        for rectangle,top,(x,n) in zip(rectangles,tops,pairs,strict=True):
+            ax.text(rectangle.get_x()+rectangle.get_width()/2,top+2,f"{x}/{n}",ha="center")
         ax.spines[["top","right"]].set_visible(False)
     labels=["1 judge" if a["depth"]==1 else f"{a['depth']} judges" for a in completed]
     colors=[{1:"#ab692b",2:"#24796c",3:"#4776ad"}[a["depth"]] for a in completed]
     bars(axes[0],["Starting solver",*labels],[(base["correct"],base["n"]),*((a["correct"],a["n"]) for a in completed)],
-         ["#72807f",*colors],"Exact development solutions")
+         ["#72807f",*colors],"Exact development solutions (Wilson 95%)",intervals=True)
     bars(axes[1],labels,[(a["signal"]["mixed"],a["signal"]["groups"]) for a in completed],colors,
          "Training groups with mixed rewards")
     fig.suptitle("Training Qwen2.5-1.5B with frozen Qwen3.5-4B judges")
