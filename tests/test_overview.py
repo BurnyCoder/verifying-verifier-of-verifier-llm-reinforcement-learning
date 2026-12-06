@@ -79,3 +79,31 @@ def test_group_advantages_follow_trl_group_scaling_with_bessel_correction():
 def test_every_registered_family_has_exactly_one_method_arm():
     for family in {a.family for a in ARMS}:
         assert sum(a.role == "Method" for a in ARMS if a.family == family) == 1
+
+
+def test_summary_media_are_drawn_from_outcomes_and_removed_without_evidence(tmp_path):
+    from PIL import Image
+
+    from study.visual_summary import OUTPUTS, draw_all
+
+    source = tmp_path/"calibrated"
+    for key, outcomes in (("base", [1, 0]*16), ("d3-17", [0]*30+[1, 1]), ("d2-17", [1]*25+[0]*7),
+                          ("oracle-17", [1]*32), ("shuffle-17", [0]*27+[1]*5)):
+        write_replay(source/key, outcomes)
+    table = glance_rows(solver_scores(source, tmp_path))
+    quarter = dict(last_update=256, correct=15, n=256, rewarded_correct=2, rewarded_wrong=169)
+    # One logged group in the format depth_review.group_evidence produces: (answer, exact label, J2 reward, J3 reward).
+    example = dict(update=20, expression="(2+3)*4",
+                   samples=[("5,20", 1, 1, 0), ("5,20", 1, 1, 1), ("6,20", 0, 0, 0), ("6,20", 0, 0, 1)],
+                   reports=[["1,0,20,1,0,20", "0,2,20,0,1,5"]])
+    review = dict(seed=17, groups=256, fixes=1, harms=2, changed_groups=3, credit_example=example,
+                  two=dict(quarters=[dict(quarter, correct=186)]), three=dict(quarters=[quarter]))
+    out = tmp_path/"assets"
+    out.mkdir()
+    draw_all(table, dict(depth_review=[review], primary={}), out)
+    for name in OUTPUTS:
+        assert (out/name).stat().st_size > 1000, name
+    # Pillow merges repeated frames, so one frame remains per walkthrough stage.
+    assert Image.open(out/"walkthrough.gif").n_frames == 7
+    draw_all(glance_rows(solver_scores(tmp_path/"empty", tmp_path)), {}, out)
+    assert sorted(p.name for p in out.iterdir()) == ["architecture.png"]

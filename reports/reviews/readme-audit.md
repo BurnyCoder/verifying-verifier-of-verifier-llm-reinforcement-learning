@@ -29,6 +29,22 @@
 - Key results label their evidence type. The one-judge frozen arm was registered after the two- and three-judge scores were known. The original-judge reward-rate comparison is a post hoc diagnosis. The controls are interventions on the reward.
 - Bars in the card, poster and `outcomes.png` start at zero and show Wilson intervals. Colours encode role (method, baseline, control, ablation) consistently across these figures.
 
+## Plan completeness check
+
+A second pass checked every item of the approved restructuring plan against the repository. Gaps it found and closed:
+
+| Plan item | Gap | Fix |
+| --- | --- | --- |
+| Each Key results bullet states its interval and evidence type | The controls bullet had no intervals. Several bullets did not name their evidence type. | Paired differences from Judge 3 alone, with 95% intervals, for the exact, gated and shuffled arms. Each bullet now names its evidence: single seed, reward swap on logged answers, fixed-answer replay, post hoc diagnosis, or a confirmation cohort specified before inference. |
+| Collapse bullet reports late-quarter reward rates | It reported only whole-run rates on the same answers | Added the last training quarter: 15/256 exact samples in the three-judge run against 186/256 in the two-judge run, with 169 of 241 wrong samples rewarded by Judge 3. These were re-counted from `results/calibrated/*/rollouts.jsonl`. |
+| Glance table labelled descriptive and post hoc | "Post hoc" was missing | Added to the table note |
+| Conversion comparisons collapsed | Only the token and time lines were collapsed | The exploratory conversion comparison is collapsed in the markdown outputs. The PDF keeps plain sentences, because ReportLab would print the HTML tag. |
+| Data-driven to-do items for seeds 29 and 43, alternating top-down arms and sealed held-out evaluation | Only the `top-depth2` item was added | Three items added, each ticked from `results/` by `study report`. The Qwen3.5-2B-Base item stays manual because no matched run exists yet. |
+| Tests draw the card, poster, GIF and MP4 on synthetic data | The release fixture has no starting-solver replay, so these were never drawn in tests | `tests/test_overview.py` draws all five outputs from synthetic outcomes and one synthetic logged group. It checks the GIF's seven stages and that missing evidence removes everything except the architecture figure. |
+| Paper text | The paper still printed "No accuracy estimate.." | Fixed |
+
+Deviation kept on purpose: the Pages overview is static HTML in `docs/index.html`, and `docs/explorer.js` needed no change.
+
 ## Remaining limitations
 
 - Every reported solver result is one seed on 32 development problems. Seeds 29 and 43 and the sealed held-out comparison have not run.
