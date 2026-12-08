@@ -162,6 +162,35 @@ This is suggestive of a Judge 3 effect, but the threshold was chosen after seein
 - The preregistered held-out comparison has not run.
 - Both judge families are Qwen models.
 
+## Addendum, later on 8 December 2026: the replication under a one-hour GPU cap
+
+The replication was registered in [amendments.md](../amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) before any of its runs started. The owner then capped further GPU use at one hour ([amendment](../amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication)). About 39 minutes were used: the same-seed rerun and one decoder-check pass. All twelve seed-29 and seed-43 runs were not run, so questions 1 and 2 above remain open. Every number below is in [`results/new-judges/winner-d2-17r/`](../../results/new-judges/winner-d2-17r/) and the `development-plain.json` files, and is regenerated into the README's "Run-level replication" section by `study report`.
+
+**Same-seed rerun (answers question 1 in part).**
+- `winner-d2-17r` repeated the frozen two-judge recipe with seed 17.
+- It started from the same initial LoRA state as `winner-d2` (SHA-256 `ab387807…` for both; the training code refuses a mismatch).
+- An operating-system restart interrupted it, and it resumed from its update-104 checkpoint.
+- Its sampled answers first differed at update 5.
+- Before that point, update 3 logged gradient norms of 18.625 and 17.75 on identical inputs.
+- It solved 32/32 development problems against 29/32 for `winner-d2`.
+- On its own 1,024 training answers (256 groups), Judge 2 changed the relative credit Judge 1 alone would have given in 0 groups. It therefore optimized effectively the one-judge reward, and still solved 14 more problems than the one-judge run `winner-d1` (18/32).
+- This strengthens F1. Under essentially the same reward, outcomes ranged from 18 to 32 of 32. Run-to-run variance alone can therefore produce gaps as large as the 11-problem gap between `winner-d1` and `winner-d2`. The resume is a confound for the 29-versus-32 difference, but not for the 18-versus-32 one: `winner-d1` did not resume either.
+
+**Decoder sensitivity (answers question 3).**
+- Twelve headline checkpoints were decoded greedily at repetition penalty 1.0, the training decoder, in the pre-specified priority order.
+- Counts changed by −1 to +3 problems. The largest change was `alt-exact-solver`, 2 → 5.
+- Only `exact-prefix2` changed collapse class (4 → 6 against the threshold of 5 or fewer).
+- Under the training decoder, the post hoc Judge 3 collapse count (F3) would be 2 of 5 rather than 3 of 5. That pattern therefore depends on a threshold that one decoder change moves. It should stay labelled exploratory, as it is.
+
+**Not run under the cap.** The within-arm spread, the same-sign rule, the sign and permutation tests, and the new-seed collapse check all lack data. The README and the paper say so rather than showing empty tables.
+
+**Updated scores.** Soundness stays at 2 / 4: the rerun makes the variance diagnosis more concrete but does not add seeds. Overall stays at 4 / 10, and confidence at 4 / 5.
+
+**Changes in this addendum.**
+- `replication.py` produces the replication section, the rerun credit audit and the decoder table.
+- The paper's limitations sentence now reports the rerun and the decoder range from the result files.
+- The two replication items on the to-do list are reworded to match what was run.
+
 ## Reproducing the findings
 
 ```sh

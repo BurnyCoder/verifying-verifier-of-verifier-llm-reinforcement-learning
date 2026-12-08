@@ -87,9 +87,11 @@ Run `uv run --extra gpu study replications --publish` from the merged `main` che
 2. for seeds 29 and 43, the frozen-judge `winner-d1`, `-d2` and `-d3` solvers, then the Qwen2.5-judge `d3`, `d2` and `flat` solvers in the calibrated track;
 3. the repetition-penalty check.
 
+The owner later capped further GPU use at one hour. The `gpu_limit` block of [`replication-plan.json`](../results/new-judges/replication-plan.json) records the cap: the campaign skips every run in `gpu_limit.not_run` (all twelve seed-29 and seed-43 runs) and decodes the checkpoints in `gpu_limit.decoder_check` in that order. Running the skipped arms later needs a dated amendment and an edit to that block. [GPU-cap amendment](../reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication)
+
 Completed milestones are reused, so run the same command after an interruption. A single run can also be trained and evaluated alone, for example `uv run --extra gpu study train --run new-judges/winner-d2-29` or, with `STUDY_TRACK=calibrated`, `uv run --extra gpu study train --run d3-29`.
 
-`uv run --extra gpu study decoder-check --run NAME` decodes one checkpoint again on the 32 development problems with repetition penalty 1.0. Use `STUDY_TRACK=calibrated` for `base` and the Qwen2.5-judge solvers. The answers go to `development-plain.jsonl` and leave the registered files unchanged. [Amendment](../reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity)
+`uv run --extra gpu study decoder-check --run NAME [NAME ...]` loads the base model once and decodes each listed checkpoint again on the 32 development problems with repetition penalty 1.0. Use `STUDY_TRACK=calibrated` for `base` and the Qwen2.5-judge solvers. The answers go to `development-plain.jsonl` and leave the registered files unchanged. [Amendment](../reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity)
 
 ## Restoring the paused solver
 
