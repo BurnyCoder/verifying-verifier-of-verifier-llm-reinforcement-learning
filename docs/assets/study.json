@@ -240040,7 +240040,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/d3-29",
       "treatment": "Fresh solver, D3, seed 29",
-      "status": "Deferred",
+      "status": "Approved 8 December 2026 (replication amendment)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240049,7 +240049,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/d2-29",
       "treatment": "Fresh solver, D2, seed 29",
-      "status": "Deferred",
+      "status": "Approved 8 December 2026 (replication amendment)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240058,7 +240058,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/flat-29",
       "treatment": "Fresh solver, three independent votes, seed 29",
-      "status": "Deferred",
+      "status": "Approved 8 December 2026 (replication amendment)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240067,7 +240067,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/d3-43",
       "treatment": "Fresh solver, D3, seed 43",
-      "status": "Deferred",
+      "status": "Approved 8 December 2026 (replication amendment)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240076,7 +240076,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/d2-43",
       "treatment": "Fresh solver, D2, seed 43",
-      "status": "Deferred",
+      "status": "Approved 8 December 2026 (replication amendment)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240085,7 +240085,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/flat-43",
       "treatment": "Fresh solver, three independent votes, seed 43",
-      "status": "Deferred",
+      "status": "Approved 8 December 2026 (replication amendment)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240350,6 +240350,69 @@
       "result": "27/32 (84.4%) exact solver traces",
       "held_out": "—",
       "evidence": "https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d3"
+    },
+    {
+      "group": "Newer frozen Qwen judges",
+      "id": "new-judges/winner-d2-17r",
+      "treatment": "Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 rerun (replication) · Qwen3.5-4B",
+      "status": "Scheduled",
+      "result": "Pending",
+      "held_out": "—",
+      "evidence": null
+    },
+    {
+      "group": "Newer frozen Qwen judges",
+      "id": "new-judges/winner-d1-29",
+      "treatment": "Fresh Qwen2.5 solver, selected frozen J1 reward, seed 29 (replication) · Qwen3.5-4B",
+      "status": "Scheduled",
+      "result": "Pending",
+      "held_out": "—",
+      "evidence": null
+    },
+    {
+      "group": "Newer frozen Qwen judges",
+      "id": "new-judges/winner-d2-29",
+      "treatment": "Fresh Qwen2.5 solver, selected frozen J2 reward, seed 29 (replication) · Qwen3.5-4B",
+      "status": "Scheduled",
+      "result": "Pending",
+      "held_out": "—",
+      "evidence": null
+    },
+    {
+      "group": "Newer frozen Qwen judges",
+      "id": "new-judges/winner-d3-29",
+      "treatment": "Fresh Qwen2.5 solver, selected frozen J3 reward, seed 29 (replication) · Qwen3.5-4B",
+      "status": "Scheduled",
+      "result": "Pending",
+      "held_out": "—",
+      "evidence": null
+    },
+    {
+      "group": "Newer frozen Qwen judges",
+      "id": "new-judges/winner-d1-43",
+      "treatment": "Fresh Qwen2.5 solver, selected frozen J1 reward, seed 43 (replication) · Qwen3.5-4B",
+      "status": "Scheduled",
+      "result": "Pending",
+      "held_out": "—",
+      "evidence": null
+    },
+    {
+      "group": "Newer frozen Qwen judges",
+      "id": "new-judges/winner-d2-43",
+      "treatment": "Fresh Qwen2.5 solver, selected frozen J2 reward, seed 43 (replication) · Qwen3.5-4B",
+      "status": "Scheduled",
+      "result": "Pending",
+      "held_out": "—",
+      "evidence": null
+    },
+    {
+      "group": "Newer frozen Qwen judges",
+      "id": "new-judges/winner-d3-43",
+      "treatment": "Fresh Qwen2.5 solver, selected frozen J3 reward, seed 43 (replication) · Qwen3.5-4B",
+      "status": "Scheduled",
+      "result": "Pending",
+      "held_out": "—",
+      "evidence": null
     },
     {
       "group": "Solver hardware and train-split calibration",
@@ -248909,6 +248972,13 @@
       "frozen|new-judges/winner-d1": "frozen Judge 1",
       "frozen|new-judges/winner-d2": "frozen Judge 2",
       "frozen|new-judges/winner-d3": "frozen Judge 3",
+      "frozen|new-judges/winner-d2-17r": "frozen Judge 2",
+      "frozen|new-judges/winner-d1-29": "frozen Judge 1",
+      "frozen|new-judges/winner-d2-29": "frozen Judge 2",
+      "frozen|new-judges/winner-d3-29": "frozen Judge 3",
+      "frozen|new-judges/winner-d1-43": "frozen Judge 1",
+      "frozen|new-judges/winner-d2-43": "frozen Judge 2",
+      "frozen|new-judges/winner-d3-43": "frozen Judge 3",
       "original|d3-17": "original Judge 3",
       "original|d2-17": "original Judge 2",
       "original|d1-17": "original Judge 1",
@@ -248971,6 +249041,85 @@
         "exact-depth2"
       ],
       "threshold": 5
+    }
+  },
+  "replication": {
+    "counts": {
+      "frozen": {
+        "d1": {
+          "17": 18,
+          "29": null,
+          "43": null
+        },
+        "d2": {
+          "17": 29,
+          "29": null,
+          "43": null
+        },
+        "d3": {
+          "17": 27,
+          "29": null,
+          "43": null
+        }
+      },
+      "original": {
+        "d3": {
+          "17": 3,
+          "29": null,
+          "43": null
+        },
+        "d2": {
+          "17": 25,
+          "29": null,
+          "43": null
+        },
+        "flat": {
+          "17": 24,
+          "29": null,
+          "43": null
+        }
+      }
+    },
+    "n": 32,
+    "rerun": null,
+    "decoder": [],
+    "contrasts": {
+      "frozen": [
+        {
+          "upper": "d2",
+          "lower": "d1",
+          "per_seed": {
+            "17": 11
+          },
+          "complete": false
+        },
+        {
+          "upper": "d3",
+          "lower": "d2",
+          "per_seed": {
+            "17": -2
+          },
+          "complete": false
+        }
+      ],
+      "original": [
+        {
+          "upper": "d3",
+          "lower": "d2",
+          "per_seed": {
+            "17": -22
+          },
+          "complete": false
+        },
+        {
+          "upper": "d3",
+          "lower": "flat",
+          "per_seed": {
+            "17": -21
+          },
+          "complete": false
+        }
+      ]
     }
   },
   "primary": {
