@@ -57,3 +57,17 @@ A seed sets the LoRA initialization (`torch.manual_seed` before the adapter is c
 **Decoder sensitivity check.** The registered greedy evaluations inherited a repetition penalty of 1.1 from the pinned Qwen2.5 generation config. GRPO rollouts used 1.0. After the replications, each solver checkpoint evaluated on the 32 calibrated development problems is decoded greedily again with repetition penalty 1.0 and graded exactly. That covers the calibrated base, every finished calibrated solver arm, every frozen-judge solver and every new replicate. The output goes to `development-plain.jsonl` and `development-plain.json` beside the registered files, which stay unchanged. The two decoders are reported side by side, together with the number of runs whose collapse class changes. The registered metric is not replaced. The original-track `d3-17` and the learnability pilots are excluded because they use a different problem family and development population.
 
 **Provenance.** Each new frozen-judge attempt records the SHA-256 of the llama-server binary in its `placement.json`. [Machine-readable plan](../results/new-judges/replication-plan.json)
+
+## 8 December 2026 · one-hour GPU cap on the replication
+
+Written while the same-seed rerun was still training and before any replication run had a development result. An operating-system restart stopped the rerun after 104 of 256 updates. Its folder kept the saved checkpoint and the logged groups. The campaign restarted on its own once the GPU was free. The owner then capped further GPU use at one hour in total, to be spent only where it is really needed to double-check the audit. What follows replaces the run list of the amendment above. The analyses keep their pre-specified definitions.
+
+- **Kept:** the same-seed rerun `new-judges/winner-d2-17r`. It resumes from its update-104 checkpoint, which restores the optimizer, scheduler and random-generator state. It is the only run that tests directly whether the frozen two-judge outcome of 29 of 32 recurs under an identical recipe. The seed-17 originals ran without a resume, so the resume is an additional difference between the rerun and `winner-d2`. The first divergence it records happens before the resume.
+- **Not run:** all twelve seed-29 and seed-43 runs, both frozen-judge and Qwen2.5-judge. Pre-specified analyses 2 and 3 (spread within an arm and contrasts per seed) and the new-seed part of analysis 4 therefore have no data. They are reported as not run. The registered Qwen2.5 seeds 29 and 43 return to deferred.
+- **Decoder check:** limited to the checkpoints behind the headline comparisons and the collapse pattern. They are decoded in this priority order until the hour is used up; any not reached are reported as not run:
+  1. calibrated `base`, `d3-17` and `d2-17`;
+  2. frozen-judge `winner-d1`, `winner-d2`, `winner-d3` and `winner-d2-17r`;
+  3. calibrated `flat-17`, `exact-prefix2`, `top-prefix1`, `alt-exact-solver` and `oracle-17`.
+- **Disclosure:** before this cap, the audit author looked at the rerun's first 104 logged updates. Its answers first differed from `winner-d2` at update 5. At update 3, with identical inputs, the logged gradient norm was 18.625 for `winner-d2` and 17.75 for the rerun. The rerun's development result was not known.
+
+GPU time is counted from the restart of the campaign at 14:38 UTC on 8 December. [Machine-readable cap](../results/new-judges/replication-plan.json)

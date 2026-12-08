@@ -105,9 +105,10 @@ def inventory(root, profile, observed, contrasts=None):
         r = records.get(name,{})
         group = "Matched trained judge depths" if spec in extras else "Main solver and judge study"
         state = "Deferred" if deferred else "Planned"
-        replicate = read_json(root/"new-judges/replication-plan.json",{}).get("original_track",())
-        if name in replicate:
-            state = "Approved 8 December 2026 (replication amendment)"
+        plan = read_json(root/"new-judges/replication-plan.json",{})
+        if name in plan.get("original_track",()):
+            state = ("Not run (one-hour GPU cap, 8 December 2026)" if "calibrated/"+name in plan.get("gpu_limit",{}).get("not_run",())
+                     else "Approved 8 December 2026 (replication amendment)")
         if r.get("completed_final"):
             state = "Final complete"
         elif r.get("completed_development"):
@@ -202,6 +203,9 @@ def inventory(root, profile, observed, contrasts=None):
                 description += " · "+plan["judge"]
                 if arm["n"]:
                     receipt["result"] = cell(arm["correct"],arm["n"])+" exact solver traces"
+                capped = read_json(root/"new-judges/replication-plan.json",{}).get("gpu_limit",{}).get("not_run",())
+                if "new-judges/"+key in capped:
+                    state = "Not run (one-hour GPU cap, 8 December 2026)"
         if key=="confirm-winner" and receipt.get("model"):
             description += " · "+receipt["model"]
         add("Newer frozen Qwen judges", "new-judges/"+key, description, state, receipt.get("result","Pending"),

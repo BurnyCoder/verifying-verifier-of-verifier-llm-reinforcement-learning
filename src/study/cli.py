@@ -178,22 +178,30 @@ def replication_campaign(public):
                 elif not public:
                     worker("report")
 
+    # The owner's one-hour GPU cap (second amendment of 8 December 2026) leaves out runs and limits the decoder check.
+    cap = plan.get("gpu_limit", {})
     with study_lock("replications"):
         stage(RERUN, "original")
         for seed in plan["seeds"]:
             for depth in plan["depths"]:
-                stage(f"new-judges/winner-d{depth}-{seed}", "original")
+                if f"new-judges/winner-d{depth}-{seed}" not in cap.get("not_run", ()):
+                    stage(f"new-judges/winner-d{depth}-{seed}", "original")
             for name in (n for n in plan["original_track"] if n.endswith(f"-{seed}")):
-                stage(name, "calibrated")
+                if "calibrated/"+name not in cap.get("not_run", ()):
+                    stage(name, "calibrated")
         profile = read_json(ORIGINAL_RESULTS/"calibrated/profile.json")
         solvers = ["base", *(r.name for r in [*matrix(profile), *matched_runs(profile)] if r.role == "solver")]
-        for cohort, names, folder in (("original", frozen_names, ORIGINAL_RESULTS),
-                                      ("calibrated", solvers, ORIGINAL_RESULTS/"calibrated")):
+        checks = [("original", n, ORIGINAL_RESULTS) for n in frozen_names]
+        checks += [("calibrated", n, ORIGINAL_RESULTS/"calibrated") for n in solvers]
+        if "decoder_check" in cap:
+            # Priority order of the cap; checks beyond the hour are reported as not run.
+            checks = [(c, n, f) for path in cap["decoder_check"] for c, n, f in checks
+                      if path == (f"calibrated/{n}" if c == "calibrated" else n)]
+        for cohort, name, folder in checks:
             with track(cohort):
-                for name in names:
-                    trained = name == "base" or (folder/name/"trained.json").is_file()
-                    if trained and not (folder/name/"development-plain.json").is_file():
-                        worker("decoder-check", "--run", name)
+                trained = name == "base" or (folder/name/"trained.json").is_file()
+                if trained and not (folder/name/"development-plain.json").is_file():
+                    worker("decoder-check", "--run", name)
         if public:
             worker("publish", "--milestone", "replication-decoder-check")
         else:
