@@ -342,7 +342,18 @@
         ]
       },
       "same_answers": 141,
-      "different_credits": 18
+      "different_credits": 18,
+      "gradients": {
+        "first_answer_difference": 8,
+        "first_credit_difference": null,
+        "compared": 3,
+        "mismatched": 2,
+        "first_mismatch": {
+          "update": 3,
+          "left": 19.375,
+          "right": 18.625
+        }
+      }
     },
     "new-judges/winner-d3": {
       "first_answer_difference": 3,
@@ -379,7 +390,14 @@
         ]
       },
       "same_answers": 125,
-      "different_credits": 23
+      "different_credits": 23,
+      "gradients": {
+        "first_answer_difference": 3,
+        "first_credit_difference": null,
+        "compared": 1,
+        "mismatched": 0,
+        "first_mismatch": null
+      }
     }
   }
 }

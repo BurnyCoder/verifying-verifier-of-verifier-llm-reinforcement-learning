@@ -46,7 +46,7 @@ def test_reward_signal_counts_mixed_groups_gradient_updates_and_rewarded_malform
     rows = (group(["a"] * 4, [1, 1, 1, 1], 0, malformed=(0,)) + group(["a"] * 4, [1, 0, 0, 0], 1, malformed=(1, 2))
             + group(["a"] * 4, [0, 0, 0, 0], 2) + group(["a"] * 4, [1, 1, 0, 1], 3, malformed=(3,)))
     signal = reward_signal(rows, logs({1: 0.0, 2: 2.5, 3: 0.0, 4: 7.0}))
-    assert (signal["groups"], signal["mixed"], signal["gradient_updates"]) == (4, 2, 2)
+    assert (signal["groups"], signal["mixed"], signal["gradient_updates"], signal["clipped"]) == (4, 2, 2, 2)
     assert (signal["malformed"], signal["malformed_rewarded"]) == (4, 2)
     assert [q["malformed"] for q in signal["quarters"]] == [1, 2, 0, 1]
     assert [q["malformed_rewarded"] for q in signal["quarters"]] == [1, 0, 0, 1]
@@ -105,3 +105,14 @@ def test_determinism_pairs_compare_only_runs_that_share_a_seed(tmp_path):
     assert [(p["left"], p["right"], p["mismatched"]) for p in pairs] == [("a", "b", 1)]
     assert pairs[0]["first_mismatch"] == dict(update=1, left=2.5, right=2.25)
     assert scan_end(pairs[0]) == "end of log"
+
+
+def test_gradient_note_reports_mismatch_and_the_two_inconclusive_cases():
+    from study.online_trajectory import gradient_note
+    drift = dict(compared=4, mismatched=2, first_mismatch=dict(update=3, left=19.375, right=18.625))
+    assert "differed on 2 of 4 updates" in gradient_note(drift) and "19.375 against 18.625" in gradient_note(drift)
+    assert "not bit-reproducible" in gradient_note(drift)
+    assert "agreed on all 4" in gradient_note(dict(compared=4, mismatched=0, first_mismatch=None))
+    assert "agreed on the one earlier update" in gradient_note(dict(compared=1, mismatched=0, first_mismatch=None))
+    assert "cannot show" in gradient_note(dict(compared=0, mismatched=0, first_mismatch=None))
+    assert "cannot show" in gradient_note(None)

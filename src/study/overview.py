@@ -348,7 +348,7 @@ def highlights(data, table):
                      "stepping on its momentum after a single informative group.")
         if idle:
             text += f" {', '.join(idle)} never updated and equal the starting solver."
-        bullets.append(text + " Causal evidence from the logged trainer state; see [run-to-run variance](#run-to-run-variance).")
+        bullets.append(text + " Direct evidence from gradient norms logged on identical inputs; see [run-to-run variance](#run-to-run-variance).")
     hacked = [(key, s) for (family, key), s in signal.items() if family == "original" and s["malformed"]]
     if hacked:
         key, s = max(hacked, key=lambda item: item[1]["malformed_rewarded"])

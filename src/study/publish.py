@@ -1,6 +1,7 @@
 """Publish committed study artifacts and role adapters to the registered public repositories."""
 
 import gzip
+import re
 import shutil
 import subprocess
 
@@ -9,6 +10,16 @@ from .storage import ORIGINAL_RESULTS, ROOT, SCOPE, STATE, adapter, log_director
 
 DATA = "BurnyCoder/recursive-judge-grpo-study"
 MODELS = "BurnyCoder/recursive-judge-grpo-adapters"
+
+
+def absolute_links(markdown, folder=""):
+    """Point repository-relative Markdown links at GitHub.
+
+    The Hub resolves a relative link in a card against the repository root URL, not `/blob/main/`, so links such as
+    `src/study/training.py` would 404 there. Absolute URLs, page anchors and mail links are left unchanged.
+    """
+    base = f"{GITHUB}/blob/main/{folder}"
+    return re.sub(r"\]\((?!https?:|#|mailto:)([^)\s]+)\)", lambda m: f"]({base}{m[1]})", markdown)
 
 
 def git(*args):
@@ -42,7 +53,8 @@ def publish(milestone, run=None):
                else git("ls-files"))
     paths = [p for p in changed.splitlines() if (ROOT/p).is_file() and p!=".env"]
     operations = [CommitOperationAdd(path_in_repo=p, path_or_fileobj=str(ROOT/p)) for p in paths if p!="README.md"]
-    dataset_card = "---\npretty_name: Recursive judge evidence and GRPO outcomes\nviewer: false\n---\n" + (ROOT/"README.md").read_text(encoding="utf-8")
+    dataset_card = ("---\npretty_name: Recursive judge evidence and GRPO outcomes\nviewer: false\n---\n"
+                    + absolute_links((ROOT/"README.md").read_text(encoding="utf-8")))
     operations.append(CommitOperationAdd(path_in_repo="README.md",path_or_fileobj=dataset_card.encode()))
     logdir = log_directory()/(milestone if not run else run)
     if milestone.endswith("-development") or milestone.endswith("-final"):
@@ -68,10 +80,7 @@ def publish(milestone, run=None):
             f"[Study, run matrix and evaluation]({GITHUB}). "
             f"[Raw data, logs and paper](https://huggingface.co/datasets/{DATA}). "
             f"[Load an adapter]({GITHUB}/blob/main/docs/usage.md#using-a-published-adapter).\n\n"
-            +(ROOT/"reports/summary.md").read_text(encoding="utf-8")
-              .replace("(preregistration.md)",f"({GITHUB}/blob/main/reports/preregistration.md)")
-              .replace("(matched-depth-protocol.md)",f"({GITHUB}/blob/main/reports/matched-depth-protocol.md)")
-              .replace("(learnability.md)",f"({GITHUB}/blob/main/reports/learnability.md)"))
+            +absolute_links((ROOT/"reports/summary.md").read_text(encoding="utf-8"), "reports/"))
     api.upload_file(path_or_fileobj=card.encode(),path_in_repo="README.md",repo_id=MODELS,
                     commit_message=f"Update study card at {release}")
     probe = read_json(ORIGINAL_RESULTS/run/"result.json", {}) if run and run.startswith("solver-fit/") else {}

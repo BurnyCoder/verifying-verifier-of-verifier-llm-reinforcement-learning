@@ -16,6 +16,9 @@ from .trajectory import update_windows
 
 # Post hoc threshold, chosen after seeing the bimodal development scores (2–5/32 against 18–32/32). Exploratory only.
 COLLAPSE = 5
+# `training.py` leaves TrainingArguments.max_grad_norm at its default, 1.0: Trainer rescales any larger global norm.
+# https://huggingface.co/docs/transformers/main_classes/trainer#transformers.TrainingArguments.max_grad_norm
+MAX_GRAD_NORM = 1.0
 
 
 def gradient_norms(metrics):
@@ -67,9 +70,10 @@ def reward_signal(rollouts, metrics):
     """
     groups = list(batched(rollouts, 4))
     bad = [r for r in rollouts if is_malformed(r)]
+    norms = gradient_norms(metrics).values()
     return dict(groups=len(groups), samples=len(rollouts), rewarded=sum(r["reward"] for r in rollouts),
                 mixed=sum(len({r["reward"] for r in g}) > 1 for g in groups),
-                gradient_updates=sum(v > 0 for v in gradient_norms(metrics).values()),
+                gradient_updates=sum(v > 0 for v in norms), clipped=sum(v > MAX_GRAD_NORM for v in norms),
                 malformed=len(bad), malformed_rewarded=sum(r["reward"] for r in bad),
                 quarters=[dict(first_update=first, last_update=last,
                                malformed=sum(map(is_malformed, window)),
@@ -218,6 +222,9 @@ def variance_text(variance, table):
                        "Malformed answers rewarded", "Exact development solutions"], signal_rows)
     c = variance["collapse"]
     j3, other = c["original Judge 3"], c["other judge"]
+    logged = [r["signal"] for r in table if r["signal"]]
+    updates = sum(s["groups"] for s in logged)
+    moving, clipped = sum(s["gradient_updates"] for s in logged), sum(s["clipped"] for s in logged)
     return (
         "## Run-to-run variance\n\n"
         "**In plain words.** Two training runs that start from the same weights, see the same problems in the same order "
@@ -233,7 +240,11 @@ def variance_text(variance, table):
         + divergence +
         "\n\nA group of four answers with equal rewards gets zero advantage, but AdamW keeps stepping on its momentum "
         "([Loshchilov and Hutter](https://arxiv.org/abs/1711.05101)), so an arm with one informative group still moves "
-        "every adapter weight. Judge rewards contain no format check, so a judge can pay for a malformed answer.\n\n"
+        "every adapter weight. Judge rewards contain no format check, so a judge can pay for a malformed answer. "
+        f"Across the {len(logged)} runs below, {updates - moving:,} of {updates:,} updates had a zero gradient. "
+        f"Trainer rescales the global gradient norm to at most {MAX_GRAD_NORM:g} ([`max_grad_norm` default]"
+        "(https://huggingface.co/docs/transformers/main_classes/trainer#transformers.TrainingArguments.max_grad_norm)); "
+        f"{clipped:,} of the {moving:,} non-zero gradients exceeded it and were rescaled.\n\n"
         + signal +
         f"\n\n**Post hoc collapse pattern (exploratory).** Counting a solver as collapsed when it solved at most "
         f"{c['threshold']}/32 development problems (a threshold chosen after seeing the scores), "

@@ -743,8 +743,9 @@ One manifest, `matrix()` in [`src/study/design.py`](src/study/design.py), lists 
 
 ## To-do
 
-- [ ] Complete the frozen-judge solver comparison.
-- [ ] Evaluate Judge 3 on natural reviews and paired evidence changes.
+- [ ] Train the seed-17 solvers with Qwen2.5-1.5B-Instruct judges and controls on the development problems.
+- [ ] Train and compare the one-, two- and three-judge solvers with frozen Qwen3.5-4B judges on the development problems.
+- [ ] Evaluate Judge 3 on natural reviews and paired evidence changes on the development problems.
 - [ ] Compare exact and top-down judge supervision and alternating training.
 - [ ] Resume the paused top-down two-judge solver (`top-depth2`) from its saved checkpoint.
 - [ ] Train the three-judge, two-judge and flat solvers with seeds 29 and 43.
@@ -754,7 +755,7 @@ One manifest, `matrix()` in [`src/study/design.py`](src/study/design.py), lists 
 - [ ] Repeat the frozen Qwen3.5-4B solver comparison with more seeds.
 - [ ] Train matched solvers from the pretraining-only [Qwen3.5-2B-Base](https://huggingface.co/Qwen/Qwen3.5-2B-Base) candidate. [Hardware protocol](reports/solver-precision.md)
 
-The first eight items are ticked automatically by `study report` from the result files.
+The first nine items are ticked automatically by `study report` from the result files.
 
 ## References
 
