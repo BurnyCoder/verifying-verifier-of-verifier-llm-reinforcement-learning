@@ -120,6 +120,47 @@ A group of four answers with equal rewards gets zero advantage, but AdamW keeps 
 
 What the 8 December 2026 audit changed, and why: [independent audit](../reviews/independent-audit-2026-12-08.md).
 
+### Run-level replication
+
+Pre-specified in the [amendment of 8 December 2026](../../reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) before any of these runs. The owner later capped further GPU use at one hour, so 12 of the 13 runs were not run ([GPU cap](../../reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication)). 1 of 1 scheduled replication runs have a development result. Each count is the number of the 32 development problems with every step exact in one greedy answer. A run with 5 or fewer counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.
+
+| Judges | Arm | Seed 17 | Seed 29 | Seed 43 | Mean (range) | Collapsed at seed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Frozen Qwen3.5-4B judges | `d1` | 18 | not run | not run | not run | none |
+| Frozen Qwen3.5-4B judges | `d2` | 29 | not run | not run | not run | none |
+| Frozen Qwen3.5-4B judges | `d3` | 27 | not run | not run | not run | none |
+| Qwen2.5-1.5B judges | `d3` | 3 | not run | not run | not run | 17 |
+| Qwen2.5-1.5B judges | `d2` | 25 | not run | not run | not run | none |
+| Qwen2.5-1.5B judges | `flat` | 24 | not run | not run | not run | none |
+
+A direction counts as replicated only if the per-seed difference has the same sign at all three seeds. With three seeds the two-sided exact sign test cannot fall below 0.25 and the exact 3-against-3 permutation test cannot fall below 0.10, so neither can show significance. Both are reported as specified.
+
+| Judges | Contrast | Seed 17 | Seed 29 | Seed 43 | Mean | Same sign | Sign test p | Permutation p |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Frozen Qwen3.5-4B judges | `d2` − `d1` | +11 | not run | not run | not run | not run | not run | not run |
+| Frozen Qwen3.5-4B judges | `d3` − `d2` | -2 | not run | not run | not run | not run | not run | not run |
+| Qwen2.5-1.5B judges | `d3` − `d2` | -22 | not run | not run | not run | not run | not run | not run |
+| Qwen2.5-1.5B judges | `d3` − `flat` | -21 | not run | not run | not run | not run | not run | not run |
+
+`winner-d2-17r` started from the same initial adapter as `winner-d2` (SHA-256 of the LoRA state). An operating-system restart interrupted it; it resumed from its update-104 checkpoint, which restores the optimizer, scheduler and random-generator state. `winner-d2` ran without a resume. Its sampled answers first differed at update 5. Before that point, 1 of 2 updates with mixed rewards logged a different gradient norm on identical inputs. Development: 32 of 32 against 29 of 32 for `winner-d2`.
+
+**Decoder sensitivity.** Registered development answers were decoded with the repetition penalty of 1.1 inherited from the Qwen2.5 generation config; training rollouts used 1.0. The same checkpoints decoded greedily at 1.0 on the same problems. Runs whose collapse class changes: 1 of 12. Under the GPU cap, 12 of the 12 listed checkpoints were decoded in its priority order; the rest were not run.
+
+| Run | Penalty 1.1 (registered) | Penalty 1.0 | Change |
+| --- | --- | --- | --- |
+| `calibrated/alt-exact-solver` | 2 | 5 | +3 |
+| `calibrated/base` | 20 | 21 | +1 |
+| `calibrated/d2-17` | 25 | 25 | +0 |
+| `calibrated/d3-17` | 3 | 4 | +1 |
+| `calibrated/exact-prefix2` | 4 | 6 | +2 |
+| `calibrated/flat-17` | 24 | 23 | -1 |
+| `calibrated/oracle-17` | 32 | 32 | +0 |
+| `calibrated/top-prefix1` | 2 | 2 | +0 |
+| `new-judges/winner-d1` | 18 | 18 | +0 |
+| `new-judges/winner-d2` | 29 | 28 | -1 |
+| `new-judges/winner-d2-17r` | 32 | 32 | +0 |
+| `new-judges/winner-d3` | 27 | 27 | +0 |
+
 - [calibrated/base](calibrated/base/learnings.md). The solver completed 20 of 32 development calculations exactly. Among 0 serialization failures, 0 contained all correct numbers as named assignments. On those same development traces, Judge 3 fixed 0 of Judge 2’s verdicts and introduced 2 errors.
 - [calibrated/d3-17](calibrated/d3-17/learnings.md). The exact checker accepted 14.1% of observed policy outputs. The assigned reward averaged 64.2%. Of 1024 rollouts, 569 received reward for an incorrect output and 56 lost reward for a correct output. 78 of 256 complete groups had identical rewards. The solver completed 3 of 32 development calculations exactly. Among 1 serialization failures, 0 contained all correct numbers as named assignments. On those same development traces, Judge 3 fixed 1 of Judge 2’s verdicts and introduced 1 errors.
 - [calibrated/d2-17](calibrated/d2-17/learnings.md). The exact checker accepted 63.3% of observed policy outputs. The assigned reward averaged 73.3%. Of 1024 rollouts, 261 received reward for an incorrect output and 158 lost reward for a correct output. 96 of 256 complete groups had identical rewards. The solver completed 25 of 32 development calculations exactly. Among 0 serialization failures, 0 contained all correct numbers as named assignments. On those same development traces, Judge 3 fixed 0 of Judge 2’s verdicts and introduced 0 errors.

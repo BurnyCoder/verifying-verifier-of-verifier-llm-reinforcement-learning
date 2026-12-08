@@ -1,0 +1,8 @@
+{
+  "time": "2026-12-08T15:18:23.917+00:00",
+  "repetition_penalty": 1.0,
+  "n": 32,
+  "weights": "frozen base",
+  "correct": 21,
+  "malformed": 0
+}

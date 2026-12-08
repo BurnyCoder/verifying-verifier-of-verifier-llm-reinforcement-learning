@@ -249137,7 +249137,68 @@
       ],
       "resumed": 104
     },
-    "decoder": [],
+    "decoder": [
+      {
+        "name": "calibrated/alt-exact-solver",
+        "registered": 2,
+        "plain": 5
+      },
+      {
+        "name": "calibrated/base",
+        "registered": 20,
+        "plain": 21
+      },
+      {
+        "name": "calibrated/d2-17",
+        "registered": 25,
+        "plain": 25
+      },
+      {
+        "name": "calibrated/d3-17",
+        "registered": 3,
+        "plain": 4
+      },
+      {
+        "name": "calibrated/exact-prefix2",
+        "registered": 4,
+        "plain": 6
+      },
+      {
+        "name": "calibrated/flat-17",
+        "registered": 24,
+        "plain": 23
+      },
+      {
+        "name": "calibrated/oracle-17",
+        "registered": 32,
+        "plain": 32
+      },
+      {
+        "name": "calibrated/top-prefix1",
+        "registered": 2,
+        "plain": 2
+      },
+      {
+        "name": "new-judges/winner-d1",
+        "registered": 18,
+        "plain": 18
+      },
+      {
+        "name": "new-judges/winner-d2",
+        "registered": 29,
+        "plain": 28
+      },
+      {
+        "name": "new-judges/winner-d2-17r",
+        "registered": 32,
+        "plain": 32
+      },
+      {
+        "name": "new-judges/winner-d3",
+        "registered": 27,
+        "plain": 27
+      }
+    ],
     "skipped": [
       "new-judges/winner-d1-29",
       "new-judges/winner-d2-29",

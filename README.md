@@ -30,7 +30,7 @@ For example, a solver can give the right final answer to (4 + 3) × 2 while reco
 <!-- HIGHLIGHTS:START -->
 ## Key results
 
-- **Not attributable to the reward rule: with frozen Qwen3.5-4B judges, extra judges barely changed the reward, yet the solvers differed.** The one-, two- and three-judge solvers solved 18/32, 29/32 and 27/32 development problems (two minus one: +34.38 percentage points, paired 95% interval +15.6 to +53.1; three minus two: -6.25 percentage points, paired 95% interval -15.6 to +0.0). On the two-judge run's own training answers, Judge 2 changed the relative GRPO credit Judge 1 would have given in 1/256 groups; on the three-judge run's answers, Judge 3 changed Judge 2's in 0/256. The one- and two-judge runs sampled identical answers with identical credit until update 8, yet logged different gradient norms on identical inputs at update 3 (19.375 vs 18.625). Training is not bit-reproducible, so these gaps measure divergence between runs, not an effect of judge depth. Single seed; the one-judge arm was registered after the deeper scores were known.
+- **Not attributable to the reward rule: with frozen Qwen3.5-4B judges, extra judges barely changed the reward, yet the solvers differed.** The one-, two- and three-judge solvers solved 18/32, 29/32 and 27/32 development problems (two minus one: +34.38 percentage points, paired 95% interval +15.6 to +53.1; three minus two: -6.25 percentage points, paired 95% interval -15.6 to +0.0). On the two-judge run's own training answers, Judge 2 changed the relative GRPO credit Judge 1 would have given in 1/256 groups; on the three-judge run's answers, Judge 3 changed Judge 2's in 0/256. The one- and two-judge runs sampled identical answers with identical credit until update 8, yet logged different gradient norms on identical inputs at update 3 (19.375 vs 18.625). Training is not bit-reproducible, so these gaps measure divergence between runs, not an effect of judge depth. A same-seed rerun of the two-judge solver, with the identical recipe and initial adapter, solved 32/32 against 29/32 for the original run: a difference of 3 problems with no change in reward, against the 11-problem gap between the two- and one-judge runs. Single seed; the one-judge arm was registered after the deeper scores were known.
 - **Negative for three judges: with Qwen2.5-1.5B-Instruct judges, the three-judge solver ended far below the two-judge solver.** It solved 3/32 development problems, against 25/32 (two minus three: +68.75 percentage points, paired 95% interval +50.0 to +84.4). On the same 1,024 training answers of the three-judge run, Judge 3 rewarded 61.1% of correct and 64.7% of wrong answers; Judge 2 would have rewarded 72.2% and 68.1%, and substituting it changed relative credit in 81/256 updates. In the last quarter of training, 15/256 of the three-judge run's samples were exactly correct, against 186/256 for the two-judge run, and Judge 3 rewarded 169 of its 241 wrong samples. Collapse to at most 5/32 also happened in 3 of 5 runs rewarded by the original Judge 3 (`d3-17`, `exact-prefix2`, `top-prefix1`) and in 1 of 7 runs rewarded by other judges (`alt-exact-solver`). So collapse is not unique to Judge 3, and one seed per arm cannot separate the judge's effect from run-to-run variance. Single seed 17; post hoc diagnosis.
 - **Controls: with an exact reward the solver learned the task.** With the same Qwen2.5-1.5B-Instruct judges and seed, the solver reached 32/32 with the exact checker as reward (control) and 31/32 with Judge 3's verdict gated by the checker (ablation), against 5/32 with Judge 3's rewards shuffled within each group (control) and 3/32 with Judge 3 alone. Paired differences from Judge 3 alone, in percentage points with 95% intervals: exact checker +90.62 [+78.1, +100.0], gated +87.50 [+75.0, +96.9], shuffled +6.25 [-6.2, +18.8]. Single seed; each arm changes only the reward.
 - **Negative: the fitted exact-label judge stack approved every answer.** It approved 32, 32, 32 of 32 starting-solver answers at depths one, two and three, including 12, 12, 12 of the 12 incorrect ones (fixed-answer replay: the solver's answers stay fixed and only the judges change). During `exact-prefix3` training the same three judges rewarded 1,023 of 1,024 samples, so that solver received a non-zero gradient on only 1 of 256 updates.
@@ -196,6 +196,23 @@ A direction counts as replicated only if the per-seed difference has the same si
 | Qwen2.5-1.5B judges | `d3` − `flat` | -21 | not run | not run | not run | not run | not run | not run |
 
 `winner-d2-17r` started from the same initial adapter as `winner-d2` (SHA-256 of the LoRA state). An operating-system restart interrupted it; it resumed from its update-104 checkpoint, which restores the optimizer, scheduler and random-generator state. `winner-d2` ran without a resume. Its sampled answers first differed at update 5. Before that point, 1 of 2 updates with mixed rewards logged a different gradient norm on identical inputs. Development: 32 of 32 against 29 of 32 for `winner-d2`.
+
+**Decoder sensitivity.** Registered development answers were decoded with the repetition penalty of 1.1 inherited from the Qwen2.5 generation config; training rollouts used 1.0. The same checkpoints decoded greedily at 1.0 on the same problems. Runs whose collapse class changes: 1 of 12. Under the GPU cap, 12 of the 12 listed checkpoints were decoded in its priority order; the rest were not run.
+
+| Run | Penalty 1.1 (registered) | Penalty 1.0 | Change |
+| --- | --- | --- | --- |
+| `calibrated/alt-exact-solver` | 2 | 5 | +3 |
+| `calibrated/base` | 20 | 21 | +1 |
+| `calibrated/d2-17` | 25 | 25 | +0 |
+| `calibrated/d3-17` | 3 | 4 | +1 |
+| `calibrated/exact-prefix2` | 4 | 6 | +2 |
+| `calibrated/flat-17` | 24 | 23 | -1 |
+| `calibrated/oracle-17` | 32 | 32 | +0 |
+| `calibrated/top-prefix1` | 2 | 2 | +0 |
+| `new-judges/winner-d1` | 18 | 18 | +0 |
+| `new-judges/winner-d2` | 29 | 28 | -1 |
+| `new-judges/winner-d2-17r` | 32 | 32 | +0 |
+| `new-judges/winner-d3` | 27 | 27 | +0 |
 
 ## Concrete inputs and outputs
 
@@ -837,7 +854,7 @@ One manifest, `matrix()` in [`src/study/design.py`](src/study/design.py), lists 
 - [ ] Evaluate every finished checkpoint once on the sealed held-out problems.
 - [ ] Release complete paired held-out results, positive and negative examples, and the reproducible analysis.
 - [ ] Repeat the frozen Qwen3.5-4B solver comparison with seeds 29 and 43 and a same-seed rerun.
-- [ ] Decode every development checkpoint again at repetition penalty 1.0.
+- [x] Decode every development checkpoint again at repetition penalty 1.0.
 - [ ] Train matched solvers from the pretraining-only [Qwen3.5-2B-Base](https://huggingface.co/Qwen/Qwen3.5-2B-Base) candidate. [Hardware protocol](reports/solver-precision.md)
 
 All items except the last are ticked automatically by `study report` from the result files.
