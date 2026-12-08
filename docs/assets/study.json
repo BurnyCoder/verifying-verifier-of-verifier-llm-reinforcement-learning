@@ -249135,7 +249135,14 @@
         "ab3878076992e76c7a0564c053405ae0463c0809a9e61620cf5c35e96f1954d8",
         "ab3878076992e76c7a0564c053405ae0463c0809a9e61620cf5c35e96f1954d8"
       ],
-      "resumed": 104
+      "resumed": 104,
+      "credit": {
+        "samples": 1024,
+        "groups": 256,
+        "fixed": 0,
+        "harmed": 0,
+        "changed_credit_groups": 0
+      }
     },
     "decoder": [
       {

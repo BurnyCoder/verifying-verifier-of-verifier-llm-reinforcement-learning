@@ -122,29 +122,13 @@ What the 8 December 2026 audit changed, and why: [independent audit](../reviews/
 
 ### Run-level replication
 
-Pre-specified in the [amendment of 8 December 2026](../../reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) before any of these runs. The owner later capped further GPU use at one hour, so 12 of the 13 runs were not run ([GPU cap](../../reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication)). 1 of 1 scheduled replication runs have a development result. Each count is the number of the 32 development problems with every step exact in one greedy answer. A run with 5 or fewer counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.
+Pre-specified in the [amendment of 8 December 2026](../../reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) before any of these runs. The owner later capped further GPU use at one hour, so 12 of the 13 runs were not run ([GPU cap](../../reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication)). 1 of 1 scheduled replication run has a development result. Each count is the number of the 32 development problems with every step exact in one greedy answer. A run with 5 or fewer counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.
 
-| Judges | Arm | Seed 17 | Seed 29 | Seed 43 | Mean (range) | Collapsed at seed |
-| --- | --- | --- | --- | --- | --- | --- |
-| Frozen Qwen3.5-4B judges | `d1` | 18 | not run | not run | not run | none |
-| Frozen Qwen3.5-4B judges | `d2` | 29 | not run | not run | not run | none |
-| Frozen Qwen3.5-4B judges | `d3` | 27 | not run | not run | not run | none |
-| Qwen2.5-1.5B judges | `d3` | 3 | not run | not run | not run | 17 |
-| Qwen2.5-1.5B judges | `d2` | 25 | not run | not run | not run | none |
-| Qwen2.5-1.5B judges | `flat` | 24 | not run | not run | not run | none |
+No seed-29 or seed-43 run was trained, so the spread within each arm, the per-seed contrasts and the new-seed collapse check have no data. The seed-17 counts are in the results table above.
 
-A direction counts as replicated only if the per-seed difference has the same sign at all three seeds. With three seeds the two-sided exact sign test cannot fall below 0.25 and the exact 3-against-3 permutation test cannot fall below 0.10, so neither can show significance. Both are reported as specified.
+`winner-d2-17r` started from the same initial adapter as `winner-d2` (SHA-256 of the LoRA state). An operating-system restart interrupted it; it resumed from its update-104 checkpoint, which restores the optimizer, scheduler and random-generator state. `winner-d2` ran without a resume. Its sampled answers first differed at update 5. Before that point, 1 of 2 updates with mixed rewards logged a different gradient norm on identical inputs. On the rerun's own training answers, Judge 2 changed the relative credit Judge 1 alone would have given in 0 of 256 groups. Development: 32 of 32 against 29 of 32 for `winner-d2`.
 
-| Judges | Contrast | Seed 17 | Seed 29 | Seed 43 | Mean | Same sign | Sign test p | Permutation p |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Frozen Qwen3.5-4B judges | `d2` − `d1` | +11 | not run | not run | not run | not run | not run | not run |
-| Frozen Qwen3.5-4B judges | `d3` − `d2` | -2 | not run | not run | not run | not run | not run | not run |
-| Qwen2.5-1.5B judges | `d3` − `d2` | -22 | not run | not run | not run | not run | not run | not run |
-| Qwen2.5-1.5B judges | `d3` − `flat` | -21 | not run | not run | not run | not run | not run | not run |
-
-`winner-d2-17r` started from the same initial adapter as `winner-d2` (SHA-256 of the LoRA state). An operating-system restart interrupted it; it resumed from its update-104 checkpoint, which restores the optimizer, scheduler and random-generator state. `winner-d2` ran without a resume. Its sampled answers first differed at update 5. Before that point, 1 of 2 updates with mixed rewards logged a different gradient norm on identical inputs. Development: 32 of 32 against 29 of 32 for `winner-d2`.
-
-**Decoder sensitivity.** Registered development answers were decoded with the repetition penalty of 1.1 inherited from the Qwen2.5 generation config; training rollouts used 1.0. The same checkpoints decoded greedily at 1.0 on the same problems. Runs whose collapse class changes: 1 of 12. Under the GPU cap, 12 of the 12 listed checkpoints were decoded in its priority order; the rest were not run.
+**Decoder sensitivity.** Registered development answers were decoded with the repetition penalty of 1.1 inherited from the Qwen2.5 generation config; training rollouts used 1.0. The same checkpoints were decoded greedily at 1.0 on the same problems. Runs whose collapse class changes: 1 of 12 (`calibrated/exact-prefix2`, 4/32 to 6/32). Under the GPU cap, 12 of the 12 listed checkpoints were decoded.
 
 | Run | Penalty 1.1 (registered) | Penalty 1.0 | Change |
 | --- | --- | --- | --- |
