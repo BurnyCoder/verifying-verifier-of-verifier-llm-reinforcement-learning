@@ -13,7 +13,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from .benchmark import active_profile
 from .design import MATCHED_NAMES, PILOTS, ROUTES, Run, matched_runs, matrix
 from .online_solvers import NAMES as ONLINE_NAMES
-from .storage import ORIGINAL_RESULTS, RESULTS, ROOT, STATE, TRACK, read_json, stamp, write_json
+from .storage import ORIGINAL_RESULTS, ORIGINAL_STATE, RESULTS, ROOT, STATE, TRACK, read_json, stamp, write_json
 
 
 def run_spec(name):
@@ -137,10 +137,74 @@ def campaign(public, registered_only=False):
             worker("report")
 
 
+@contextlib.contextmanager
+def track(name):
+    """Child processes read STUDY_TRACK at import, so a worker started inside inherits this results track."""
+    previous = os.environ.get("STUDY_TRACK")
+    os.environ["STUDY_TRACK"] = name
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop("STUDY_TRACK")
+        else:
+            os.environ["STUDY_TRACK"] = previous
+
+
+def replication_campaign(public):
+    """Replications approved on 8 December 2026 in the amended order, then the decoder check. Every stage resumes.
+
+    Order (reports/amendments.md): the same-seed rerun, then per seed the frozen-judge d1, d2, d3 and the Qwen2.5-judge
+    d3, d2, flat solvers, so that complete seed blocks survive an interruption.
+    """
+    from .online_solvers import NAMES as frozen_names, RERUN, selected_judge
+    plan = read_json(ORIGINAL_RESULTS/"new-judges/replication-plan.json")
+    if not plan:
+        raise ValueError("The replications require the dated amendment's replication-plan.json")
+    selected_judge(ORIGINAL_RESULTS/"new-judges")
+
+    def stage(name, cohort):
+        calibrated = cohort == "calibrated"
+        folder = ORIGINAL_RESULTS/("calibrated/"+name if calibrated else name)
+        receipts = ORIGINAL_STATE/("calibrated" if calibrated else "")/"publication"
+        for action, marker, phase in (("train", "trained" if calibrated else "train-cost", "trained"),
+                                      ("evaluate", "development", "development")):
+            with track(cohort):
+                if not (folder/(marker+".json")).is_file():
+                    worker(action, "--run", name)
+                milestone = name.replace("/", "-")+"-"+phase
+                if public and not (receipts/(milestone+".json")).is_file():
+                    worker("publish", "--milestone", milestone, "--run", name)
+                elif not public:
+                    worker("report")
+
+    with study_lock("replications"):
+        stage(RERUN, "original")
+        for seed in plan["seeds"]:
+            for depth in plan["depths"]:
+                stage(f"new-judges/winner-d{depth}-{seed}", "original")
+            for name in (n for n in plan["original_track"] if n.endswith(f"-{seed}")):
+                stage(name, "calibrated")
+        profile = read_json(ORIGINAL_RESULTS/"calibrated/profile.json")
+        solvers = ["base", *(r.name for r in [*matrix(profile), *matched_runs(profile)] if r.role == "solver")]
+        for cohort, names, folder in (("original", frozen_names, ORIGINAL_RESULTS),
+                                      ("calibrated", solvers, ORIGINAL_RESULTS/"calibrated")):
+            with track(cohort):
+                for name in names:
+                    trained = name == "base" or (folder/name/"trained.json").is_file()
+                    if trained and not (folder/name/"development-plain.json").is_file():
+                        worker("decoder-check", "--run", name)
+        if public:
+            worker("publish", "--milestone", "replication-decoder-check")
+        else:
+            worker("report")
+
+
 def dashboard(port):
     from .report import collect
     from .online_logs import serve_transcript
-    transcripts = {f"/live/training-log/{name[-1]}":name for name in ONLINE_NAMES}
+    # The explorer links depth 1-3 to /live/training-log/1-3; replicates add their seed, e.g. /live/training-log/2-29.
+    transcripts = {"/live/training-log/"+name.removeprefix("new-judges/winner-d"):name for name in ONLINE_NAMES}
     class Handler(SimpleHTTPRequestHandler):
         def do_GET(self):
             path = self.path.split("?")[0]
@@ -212,6 +276,10 @@ def main():
     evaluate=actions.add_parser("evaluate")
     evaluate.add_argument("--run",required=True,choices=["base",*names])
     evaluate.add_argument("--final",action="store_true")
+    actions.add_parser("decoder-check",help="Decode one development checkpoint again at repetition penalty 1.0"
+                       ).add_argument("--run",required=True,choices=["base",*names])
+    actions.add_parser("replications",help="Run the seed replicates and decoder check of the 8 December 2026 amendment"
+                       ).add_argument("--publish",action="store_true")
     stacks=actions.add_parser("stack-replay",description="Measure each fitted judge depth on fixed base-solver answers")
     stacks.add_argument("--route",choices=ROUTES,required=True)
     stacks.add_argument("--final",action="store_true")
@@ -231,6 +299,12 @@ def main():
                 print(json.dumps(probe(args.candidate)),flush=True)
         else:
             fit_candidates(args.publish)
+    elif args.action == "replications":
+        replication_campaign(args.publish)
+    elif args.action == "decoder-check":
+        from .evaluate import plain_development
+        with study_lock("decoder-check-"+args.run):
+            print(json.dumps(plain_development(args.run)),flush=True)
     elif args.action == "online-solvers":
         from .online_solvers import campaign as online_campaign
         online_campaign(args.publish)

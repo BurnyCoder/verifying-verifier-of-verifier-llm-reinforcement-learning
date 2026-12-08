@@ -163,11 +163,11 @@ def collect_variance(source, root, runs, table):
 
     `runs` maps run names to `design.Run`; `table` holds the role-labelled rows of `overview.glance_rows`.
     """
-    from .online_solvers import NAMES
+    from .online_solvers import NAMES, arm
     frozen = {name.removeprefix("new-judges/"): (root/name, read_json(root/name/"recipe.json", {}).get("run", {}).get("seed"))
               for name in NAMES}
     original = {name: (source/name, run.seed) for name, run in runs.items() if run.role == "solver"}
-    sources = {("frozen", f"new-judges/{name}"): f"frozen Judge {name[-1]}" for name in frozen}
+    sources = {("frozen", f"new-judges/{name}"): f"frozen Judge {arm('new-judges/'+name)[0]}" for name in frozen}
     sources.update((("original", name), terminal_source(run)) for name, run in runs.items() if run.role == "solver")
     arms = {r["key"]: (sources["original", r["key"]], r["correct"], r["signal"]["gradient_updates"])
             for r in table if r["family"] == "original" and ("original", r["key"]) in sources

@@ -144,7 +144,9 @@ class LocalCUDA:
                 raise TimeoutError("llama-server did not become ready within 240 seconds")
             log = self.log_path.read_text(encoding="utf-8",errors="replace")
             self.placement = dict(**verify_placement(log),before=self.before,after=device_memory(),
-                                  load_seconds=time.monotonic()-start,build=BUILD,command=command)
+                                  load_seconds=time.monotonic()-start,build=BUILD,command=command,
+                                  # The release tag alone does not identify the executable that served the judge.
+                                  binary_sha256=hashlib.sha256(exe.read_bytes()).hexdigest())
             if os.name=="nt":
                 dedicated=process_dedicated_memory(self.process.pid)
                 require_dedicated_memory(self.placement,dedicated)

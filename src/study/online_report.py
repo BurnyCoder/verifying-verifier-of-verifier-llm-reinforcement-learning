@@ -11,7 +11,7 @@ from .exposures import check_exposures
 from .learnability_analysis import paired_change
 from .learning_review import execute_steps
 from .online_evidence import audit_intervention, paired_examples, solver_bit
-from .online_solvers import NAMES, ORIGINAL_PAIR, SINGLE
+from .online_solvers import ORIGINAL_PAIR, REGISTERED, SINGLE
 from .online_trajectory import cross_run_differences, gradient_note, trajectory_evidence, trajectory_note, trajectory_text
 from .prompts import messages
 from .records import terminal
@@ -77,7 +77,7 @@ def collect_online(root):
     base = exact_scores(root.parent/"calibrated/base/replay.jsonl", keys)
     arms = []
     amended = (root/"one-judge-plan.json").is_file()
-    for name in NAMES if amended else ORIGINAL_PAIR:
+    for name in REGISTERED if amended else ORIGINAL_PAIR:
         folder = root.parent/name
         rollouts = list(rows(folder/"rollouts.jsonl"))
         completed = len(rollouts)//4*4
@@ -208,17 +208,17 @@ def verify_three_depths(root, pair):
     keys = [p.key for p in population(read_json(root/"calibrated/profile.json"),"dev",plan["development_n"])]
     identity = pair["initial_adapter_sha256"]
     verified_training(folder, 1, keys, identity, plan["updates"])
-    digests = check_exposures(root,[Run(name, seed=plan["seed"]) for name in NAMES])
-    settings = [read_json(root/name/"recipe.json") for name in NAMES]
+    digests = check_exposures(root,[Run(name, seed=plan["seed"]) for name in REGISTERED])
+    settings = [read_json(root/name/"recipe.json") for name in REGISTERED]
     for depth, setting in enumerate(settings,1):
         run = setting["run"]
-        expected = dict(settings[0]["run"],name=NAMES[depth-1],reward=f"d{depth}")
+        expected = dict(settings[0]["run"],name=REGISTERED[depth-1],reward=f"d{depth}")
         if (run != expected or run["seed"] != plan["seed"] or
             (setting["updates"],setting["group"]) != (plan["updates"],plan["group"])):
             raise ValueError("Unmatched online solver recipes")
     scores = [exact_scores(root/"calibrated/base/replay.jsonl", keys)]
     arms, interventions, cohorts = [], [], []
-    for depth,name in enumerate(NAMES,1):
+    for depth,name in enumerate(REGISTERED,1):
         target = root/name
         score, replay = checked_development(target, keys)
         cohorts.append(replay)

@@ -16,7 +16,8 @@ from .learning_review import check_release, review_text
 from .inventory import GUIDE, HEADERS, grouped, inventory, inventory_markdown
 from .frozen_report import collect_frozen, confirmation_headline, confirmation_review_text, depth_rows as frozen_rows, experiment_pages, frozen_text, interpretation, plot_scores
 from .matched_tables import accuracy_grid, grid_markdown
-from . import online_report, overview, run_variance, visual_summary
+from . import online_report, overview, replication, run_variance, visual_summary
+from .benchmark import population
 from .overview import replace_region, wilson
 from .records import named_values
 from .storage import ORIGINAL_RESULTS, ROOT, atomic, read_json, rows, write_json
@@ -199,6 +200,9 @@ def collect():
                 solver_fit=fit, solver_fit_assessment=online_report.fit_assessment(fit),
                 newer_judges=collect_frozen(ORIGINAL_RESULTS/"new-judges"), matched_depth=accuracy_grid(source,profile),
                 glance=glance, variance=run_variance.collect_variance(source, ORIGINAL_RESULTS, manifest, glance),
+                replication=replication.collect_replication(ORIGINAL_RESULTS, [p.key for p in population(
+                    read_json(ORIGINAL_RESULTS/"calibrated/profile.json"), "dev", 32)])
+                if (ORIGINAL_RESULTS/"calibrated/profile.json").is_file() else {},
                 **contrasts, planned=registered,
                 learnability=learning, profile=profile, original_development=archive,
                 budget=read_json(source/"budget.json"), sealed=(source/"seal.json").is_file(),
@@ -447,6 +451,7 @@ def paper(data, date):
     line("Results and interpretation","Heading1")
     rich("## Results at a glance\n\n"+overview.glance_markdown(data["glance"])+"\n\n"+GLANCE_NOTE)
     rich(run_variance.variance_text(data["variance"], data["glance"]))
+    rich(replication.replication_text(data["replication"]))
     for grid in reversed(data["matched_depth"]):
         split = "Development" if grid["phase"]=="development" else "Held-out"
         line(f"{split} accuracy by actual judge depth","Heading2")
@@ -808,7 +813,12 @@ def build():
         ("Evaluate every finished checkpoint once on the sealed held-out problems.",
          bool(completed_dev) and completed_dev <= completed_final),
         ("Release complete paired held-out results, positive and negative examples, and the reproducible analysis.",
-         data["completed"] and "delta" in primary)]
+         data["completed"] and "delta" in primary),
+        ("Repeat the frozen Qwen3.5-4B solver comparison with seeds 29 and 43 and a same-seed rerun.",
+         bool(data["replication"]) and all(v is not None for v in (*(c for a in data["replication"]["counts"]["frozen"].values()
+                                                                     for c in a.values()), (data["replication"]["rerun"] or {}).get("correct")))),
+        ("Decode every development checkpoint again at repetition penalty 1.0.",
+         bool(data["replication"]) and any(r["name"] == "calibrated/base" for r in data["replication"]["decoder"]))]
     for label, done in milestones:
         marker="- [x] " if done else "- [ ] "
         readme=readme.replace("- [ ] "+label,marker+label).replace("- [x] "+label,marker+label)
@@ -816,7 +826,7 @@ def build():
     glance = ("## Results at a glance\n\n"+overview.glance_markdown(data["glance"])+"\n\n"+GLANCE_NOTE+"\n\n"+
               side_by_side(("online-solvers.png","Exact solver accuracy with frozen Qwen3.5-4B judges and the fraction of groups with mixed rewards"),
                            ("outcomes.png","Development solver accuracy for every arm, coloured by role"))+
-              run_variance.variance_text(data["variance"], data["glance"]))
+              run_variance.variance_text(data["variance"], data["glance"])+replication.replication_text(data["replication"]))
     concrete = ("## Concrete inputs and outputs\n\n"+solver_examples+
                 image("examples.png","Every run's output on one common development problem, against the exact steps")+concrete_links(data))
     study_results = ("## Study results\n\n"+image("learnability.png","Learning validation for the exact-reward and shuffled controls")+
@@ -908,6 +918,10 @@ def build():
         activity.append("The independent audit of 8 December 2026 found that same-seed runs are not bit-reproducible, "
                         "so single-run differences are not reward effects, and corrected the claims that relied on them. "
                         "[Independent audit](reviews/independent-audit-2026-12-08.md) · [Run-to-run variance](experiments/learnings.md)")
+    if data["replication"]:
+        activity.append(f"Replications approved on 8 December 2026: {replication.completed(data['replication'])} of 13 runs have a development result, and "
+                        f"{len(data['replication']['decoder'])} checkpoints have the repetition-penalty check. "
+                        "[Amendment](amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity)")
     atomic(REPORTS/"progress.md",f"# Progress · {date}\n\n{trained} of {data['planned']} registered training blocks have completed. {complete} have completed final evaluation. {status}\n\n"+"\n\n".join(activity)+"\n\nTime targets, monitoring cadence and milestone order are in the [plan](plan.md). The [experiment index](experiments/experiments.md) contains available development observations.\n")
     paper(data,date)
     return data

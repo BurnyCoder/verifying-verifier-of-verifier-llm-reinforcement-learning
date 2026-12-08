@@ -165,7 +165,7 @@ def record_timing_budget(result):
     write_json(RESULTS / "budget.json", dict(updates=count, seconds_per_update=seconds, time=stamp()))
 
 
-def train(run, steps, external_chain=None, backend_factory=None):
+def train(run, steps, external_chain=None, backend_factory=None, expected_initial=None):
     out = RESULTS / run.name
     finished = read_json(out / "trained.json")
     if finished and (adapter(run.name) / "adapter_config.json").is_file():
@@ -180,6 +180,8 @@ def train(run, steps, external_chain=None, backend_factory=None):
     if external_chain is not None:
         from .online_solvers import initial_policy_digest
         identity["initial_adapter_sha256"] = initial_policy_digest(backend.model)
+        if expected_initial and identity["initial_adapter_sha256"] != expected_initial:
+            raise ValueError("A same-seed rerun must start from its parent's initial adapter")
     data = training_data(backend, run, steps)
     work = STATE / "runs" / run.name / "trainer"
     work.mkdir(parents=True, exist_ok=True)
