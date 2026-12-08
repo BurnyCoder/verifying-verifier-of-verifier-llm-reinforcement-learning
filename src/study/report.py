@@ -583,7 +583,15 @@ def paper(data, date):
             line(caption,"Heading3")
             story.append(Image(str(asset),width=width,height=width*h/w))
     line("Discussion, limitations and conclusion","Heading2")
-    line("Only a paired comparison on sealed arithmetic problems can establish the registered solver effect. A higher training reward can coexist with lower exact accuracy [6]. The same underlying model supplies all three reviewers, so their errors may be correlated. Compact evidence records make audits decidable, but unrestricted prose and judges outside the Qwen family were not tested. Problem-bootstrap intervals and McNemar tests condition on the trained checkpoints. Every development arm has one training run, and same-seed runs that received identical inputs logged different gradients, so a difference between two single runs can reflect run-to-run variance rather than the reward rule. Judge rewards contain no format check and paid for malformed answers in several runs. The development cohort overlaps the population-selection gate, and the evaluated decoder uses a repetition penalty that training rollouts did not.")
+    rerun = (data.get("replication") or {}).get("rerun") or {}
+    runs = (f"Every development arm has one training run except the frozen two-judge arm, whose same-seed rerun solved "
+            f"{rerun['correct']}/32 against {rerun['parent']}/32" if rerun.get("correct") is not None
+            else "Every development arm has one training run")
+    decoder = (data.get("replication") or {}).get("decoder") or []
+    plain = (f" Re-decoding {len(decoder)} headline checkpoints at penalty 1.0 changed their counts by at most "
+             f"{max(abs(r['plain']-r['registered']) for r in decoder)} problems." if decoder else "")
+    line("Only a paired comparison on sealed arithmetic problems can establish the registered solver effect. A higher training reward can coexist with lower exact accuracy [6]. The same underlying model supplies all three reviewers, so their errors may be correlated. Compact evidence records make audits decidable, but unrestricted prose and judges outside the Qwen family were not tested. Problem-bootstrap intervals and McNemar tests condition on the trained checkpoints. "
+         f"{runs}. Same-seed runs that received identical inputs logged different gradients, so a difference between two single runs can reflect run-to-run variance rather than the reward rule. Judge rewards contain no format check and paid for malformed answers in several runs. The development cohort overlaps the population-selection gate, and the evaluated decoder uses a repetition penalty that training rollouts did not.{plain}")
     story.append(PageBreak())
     line("Run inventory","Heading1")
     line(GUIDE)
@@ -814,11 +822,12 @@ def build():
          bool(completed_dev) and completed_dev <= completed_final),
         ("Release complete paired held-out results, positive and negative examples, and the reproducible analysis.",
          data["completed"] and "delta" in primary),
-        ("Repeat the frozen Qwen3.5-4B solver comparison with seeds 29 and 43 and a same-seed rerun.",
-         bool(data["replication"]) and all(v is not None for v in (*(c for a in data["replication"]["counts"]["frozen"].values()
-                                                                     for c in a.values()), (data["replication"]["rerun"] or {}).get("correct")))),
-        ("Decode every development checkpoint again at repetition penalty 1.0.",
-         bool(data["replication"]) and any(r["name"] == "calibrated/base" for r in data["replication"]["decoder"]))]
+        ("Repeat the frozen Qwen3.5-4B solver comparison with seeds 29 and 43.",
+         bool(data["replication"]) and all(c is not None for a in data["replication"]["counts"]["frozen"].values()
+                                           for c in a.values())),
+        ("Decode the remaining development checkpoints at repetition penalty 1.0; the GPU cap covered only the headline ones.",
+         bool(data["replication"]) and set(replication.decodable(ORIGINAL_RESULTS))
+         <= {r["name"] for r in data["replication"]["decoder"]})]
     for label, done in milestones:
         marker="- [x] " if done else "- [ ] "
         readme=readme.replace("- [ ] "+label,marker+label).replace("- [x] "+label,marker+label)
