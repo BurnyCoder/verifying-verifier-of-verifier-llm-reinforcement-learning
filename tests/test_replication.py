@@ -83,3 +83,36 @@ def test_rerun_reports_initial_digest_and_first_divergence(tmp_path):
     assert (rerun["first_answer_difference"], rerun["compared"], rerun["mismatched"]) == (3, 2, 1)
     text = rerun_text(rerun)
     assert "the same initial adapter" in text and "update 3" in text and "1 of 2" in text
+
+
+def test_decoder_check_loads_one_backend_and_skips_finished_checkpoints(tmp_path, monkeypatch):
+    from study import evaluate
+    from study.design import Run
+
+    made, calls = [], []
+    exact = {p.expression: ",".join(map(str, p.values)) for p in PROBLEMS}
+
+    class Fake:
+        def __init__(self, journal, initial=None, frozen=(), seed=17, **kw):
+            made.append(list(frozen))
+
+        def prompt(self, role, problem, *rest):
+            return problem.expression
+
+        def generate(self, prompts, snapshot, label, seed, sample, repetition_penalty):
+            calls.append((snapshot, sample, repetition_penalty))
+            return [exact[e] for e in prompts]
+
+    monkeypatch.setattr(evaluate, "Backend", Fake)
+    monkeypatch.setattr(evaluate, "Journal", lambda name: None)
+    monkeypatch.setattr(evaluate, "RESULTS", tmp_path)
+    monkeypatch.setattr(evaluate, "active_profile", lambda: {"style": "demonstrated"})
+    monkeypatch.setattr(evaluate, "population", lambda profile, split, n: PROBLEMS)
+    monkeypatch.setattr(evaluate, "decoder_run", lambda name, profile: None if name == "base" else Run(name))
+    monkeypatch.setattr(evaluate, "weights_digest", lambda name: "w-" + name)
+    write_json(tmp_path/"done/development-plain.json", {"correct": 1})
+    out = evaluate.plain_development(["base", "a", "done"])
+    assert made == [["a"]] and set(out) == {"base", "a"}
+    assert {(s, sample, penalty) for s, sample, penalty in calls} == {(None, False, 1.0), ("a", False, 1.0)}
+    assert out["a"]["correct"] == 4 and out["base"]["weights"] == "frozen base"
+    assert evaluate.plain_development(["base", "a"]) == {} and len(made) == 1

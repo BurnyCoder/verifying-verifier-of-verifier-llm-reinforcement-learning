@@ -235,38 +235,47 @@ def stack_replay(route,final=False):
 PLAIN_PENALTY = 1.0
 
 
-def plain_development(name):
+def decoder_run(name, profile):
+    """The solver recipe behind one decoder-check checkpoint; None for the frozen base."""
+    from .online_solvers import NAMES, recipe
+    if name in NAMES:
+        return recipe(name)
+    if TRACK != "calibrated":
+        raise ValueError("Decoder checks of the Qwen2.5-judge solvers and the base use STUDY_TRACK=calibrated")
+    run = next((r for r in [*matrix(profile), *matched_runs(profile)] if r.name == name and r.role == "solver"), None)
+    if not run and name != "base":
+        raise ValueError(f"{name} is not a solver evaluated on the calibrated development problems")
+    if run and not (RESULTS / name / "trained.json").is_file():
+        raise ValueError(f"Train {name} before its decoder check")
+    return run
+
+
+def plain_development(names):
     """Decoder sensitivity check (amendment of 8 December 2026): the same 32 greedy development answers at penalty 1.0.
 
     Global context: registered development files decoded the solver with the inherited repetition penalty of 1.1
     (backend.REPETITION_PENALTY). This writes `development-plain.jsonl` and `development-plain.json` beside them and
     leaves the registered files untouched. Only the solver decodes and only the exact checker grades, so no judge runs.
+    One backend holds every requested adapter, as the registered evaluations held judge adapters beside the solver's;
+    `Backend.inference` activates one adapter per call (or none for the base), so the others do not enter the forward pass.
     """
-    from .online_solvers import NAMES, recipe
-    folder = RESULTS / name
-    marker = folder / "development-plain.json"
-    if marker.is_file():
-        return read_json(marker)
     profile = active_profile() or read_json(ORIGINAL_RESULTS / "calibrated/profile.json")
-    if name in NAMES:
-        run = recipe(name)
-    elif TRACK != "calibrated":
-        raise ValueError("Decoder checks of the Qwen2.5-judge solvers and the base use STUDY_TRACK=calibrated")
-    else:
-        run = next((r for r in [*matrix(profile), *matched_runs(profile)] if r.name == name and r.role == "solver"), None)
-        if not run and name != "base":
-            raise ValueError(f"{name} is not a solver evaluated on the calibrated development problems")
-    if run and not (folder / "trained.json").is_file():
-        raise ValueError(f"Train {name} before its decoder check")
+    runs = {n: decoder_run(n, profile) for n in names if not (RESULTS / n / "development-plain.json").is_file()}
+    if not runs:
+        return {}
     pool = population(profile, "dev", 32)
-    backend = Backend(Journal(name + "-development-plain"), frozen=[name if run else None], seed=run.seed if run else 17)
+    backend = Backend(Journal("development-plain"), frozen=[n for n, run in runs.items() if run])
     backend.prompt_style = profile.get("style", "registered")
-    solutions(backend, run, (), "dev", len(pool), folder / "development-plain.jsonl", False, pool=pool,
-              repetition_penalty=PLAIN_PENALTY)
-    answers = list(rows(folder / "development-plain.jsonl"))
-    if [r["key"] for r in answers] != [p.key for p in pool]:
-        raise ValueError(f"Incomplete decoder check for {name}")
-    result = dict(time=stamp(), repetition_penalty=PLAIN_PENALTY, weights=weights_digest(name) if run else "frozen base",
-                  correct=sum(r["correct"] for r in answers), malformed=sum(r["malformed"] for r in answers), n=len(answers))
-    write_json(marker, result)
-    return result
+    results = {}
+    for name, run in runs.items():
+        folder = RESULTS / name
+        solutions(backend, run, (), "dev", len(pool), folder / "development-plain.jsonl", False, pool=pool,
+                  repetition_penalty=PLAIN_PENALTY)
+        answers = list(rows(folder / "development-plain.jsonl"))
+        if [r["key"] for r in answers] != [p.key for p in pool]:
+            raise ValueError(f"Incomplete decoder check for {name}")
+        results[name] = dict(time=stamp(), repetition_penalty=PLAIN_PENALTY, n=len(answers),
+                             weights=weights_digest(name) if run else "frozen base",
+                             correct=sum(r["correct"] for r in answers), malformed=sum(r["malformed"] for r in answers))
+        write_json(folder / "development-plain.json", results[name])
+    return results
