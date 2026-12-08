@@ -1,6 +1,7 @@
 """Reward fresh Qwen2.5 solvers with the independently confirmed frozen GGUF deployment."""
 
 import hashlib
+import re
 from contextlib import contextmanager
 from functools import partial
 
@@ -16,7 +17,27 @@ from .storage import ORIGINAL_RESULTS, STATE, TRACK, Journal, adapter, log_direc
 
 ORIGINAL_PAIR = ("new-judges/winner-d2", "new-judges/winner-d3")
 SINGLE = "new-judges/winner-d1"
-NAMES = (SINGLE, *ORIGINAL_PAIR)
+REGISTERED = (SINGLE, *ORIGINAL_PAIR)
+# Approved 8 December 2026, before any of these ran: reports/amendments.md, results/new-judges/replication-plan.json.
+RERUN = "new-judges/winner-d2-17r"
+REPLICATES = (RERUN, *(f"new-judges/winner-d{depth}-{seed}" for seed in (29, 43) for depth in (1, 2, 3)))
+NAMES = (*REGISTERED, *REPLICATES)
+
+
+def arm(name):
+    """(judge depth, explicit seed or None, same-seed rerun) of one frozen-judge solver name."""
+    match = re.fullmatch(r"new-judges/winner-d([123])(?:-(\d+)(r?))?", name)
+    if not match:
+        raise ValueError(f"Not a frozen-judge solver name: {name}")
+    depth, seed, rerun = match.groups()
+    return int(depth), int(seed) if seed else None, rerun == "r"
+
+
+def parent_digest(name):
+    """Initial adapter digest a same-seed rerun must reproduce; None for every other arm."""
+    if name != RERUN:
+        return None
+    return read_json(ORIGINAL_RESULTS/"new-judges/winner-d2/recipe.json")["initial_adapter_sha256"]
 
 
 def selected_judge(root):
@@ -35,18 +56,24 @@ def selected_judge(root):
 
 
 def recipe(name):
-    """Use the original pair's settings for the registered single-judge extension."""
+    """Use the original pair's settings for the single-judge extension and the seed replicates."""
     if name not in NAMES or TRACK != "original":
         raise ValueError("Use the original results root for the newer-judge solver arms")
-    if name == SINGLE:
+    depth, seed, _ = arm(name)
+    if depth == 1:
         amendment = read_json(ORIGINAL_RESULTS/"new-judges/one-judge-plan.json", {})
         if amendment.get("parent") != "online-plan.json" or amendment.get("depth") != 1:
             raise ValueError("The single-judge arm requires the matched protocol addendum")
+    if name in REPLICATES:
+        replication = read_json(ORIGINAL_RESULTS/"new-judges/replication-plan.json", {})
+        if (replication.get("parent") != "online-plan.json" or depth not in replication.get("depths", ())
+                or (seed not in replication.get("seeds", ()) and replication.get("rerun", {}).get("name") != name)):
+            raise ValueError("The seed replicates require the dated replication amendment")
     plan = read_json(ORIGINAL_RESULTS/"new-judges/online-plan.json")
     profile = read_json(ORIGINAL_RESULTS/"calibrated/profile.json")
     if not plan or not profile or profile["updates"] != plan["updates"]:
         raise ValueError("The online plan and the calibrated budget must agree")
-    return Run(name, seed=plan["seed"], reward=name[-2:], family=profile["family"], prompt_style=profile["style"])
+    return Run(name, seed=seed or plan["seed"], reward=f"d{depth}", family=profile["family"], prompt_style=profile["style"])
 
 
 def initial_policy_digest(model):
@@ -119,7 +146,8 @@ def train_online(name):
     folder = ORIGINAL_RESULTS/name
     if not (folder/"trained.json").is_file() or not (adapter(name)/"adapter_model.safetensors").is_file():
         with judge_session(name, "train") as runner:
-            train(spec, read_json(ORIGINAL_RESULTS/"new-judges/online-plan.json")["updates"], partial(score_chain, runner.ask))
+            train(spec, read_json(ORIGINAL_RESULTS/"new-judges/online-plan.json")["updates"], partial(score_chain, runner.ask),
+                  expected_initial=parent_digest(name))
     write_json(folder/"train-cost.json", device_costs(name, "train"))
 
 

@@ -295,12 +295,12 @@ The original solver and judge adapters all use Qwen2.5-1.5B-Instruct. A solver s
 | calibrated/alt-top-j2 | J2 learns from alt-top-j3, continuing top-j2 | Deferred | Pending | Deferred |
 | calibrated/alt-top-j1 | J1 learns from alt-top-j2, continuing top-j1 | Deferred | Pending | Deferred |
 | calibrated/alt-top-solver | Continue solver, D3, 3 top-down judges, seed 17 | Deferred | Pending | Deferred |
-| calibrated/d3-29 | Fresh solver, D3, seed 29 | Deferred | Pending | Deferred |
-| calibrated/d2-29 | Fresh solver, D2, seed 29 | Deferred | Pending | Deferred |
-| calibrated/flat-29 | Fresh solver, three independent votes, seed 29 | Deferred | Pending | Deferred |
-| calibrated/d3-43 | Fresh solver, D3, seed 43 | Deferred | Pending | Deferred |
-| calibrated/d2-43 | Fresh solver, D2, seed 43 | Deferred | Pending | Deferred |
-| calibrated/flat-43 | Fresh solver, three independent votes, seed 43 | Deferred | Pending | Deferred |
+| calibrated/d3-29 | Fresh solver, D3, seed 29 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
+| calibrated/d2-29 | Fresh solver, D2, seed 29 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
+| calibrated/flat-29 | Fresh solver, three independent votes, seed 29 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
+| calibrated/d3-43 | Fresh solver, D3, seed 43 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
+| calibrated/d2-43 | Fresh solver, D2, seed 43 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
+| calibrated/flat-43 | Fresh solver, three independent votes, seed 43 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
 
 ### Matched trained judge depths
 
@@ -345,6 +345,13 @@ The original solver and judge adapters all use Qwen2.5-1.5B-Instruct. A solver s
 | [new-judges/winner-d1](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d1) | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 17 (addendum) · Qwen3.5-4B | Evaluated | 18/32 (56.2%) exact solver traces | — |
 | [new-judges/winner-d2](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d2) | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 · Qwen3.5-4B | Evaluated | 29/32 (90.6%) exact solver traces | — |
 | [new-judges/winner-d3](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d3) | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 17 · Qwen3.5-4B | Evaluated | 27/32 (84.4%) exact solver traces | — |
+| new-judges/winner-d2-17r | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 rerun (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d1-29 | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 29 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d2-29 | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 29 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d3-29 | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 29 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d1-43 | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 43 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d2-43 | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 43 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d3-43 | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 43 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
 
 ### Solver hardware and train-split calibration
 

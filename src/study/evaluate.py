@@ -2,14 +2,14 @@
 
 import hashlib
 
-from .backend import Backend, stream_seed
+from .backend import REPETITION_PENALTY, Backend, stream_seed
 from .benchmark import active_profile, population
 from .design import MATCHED_NAMES, ROUTES, matched_runs, matrix
 from .domain import problems
 from .exposures import check_exposures
 from .judging import chain, majority, twin, votes
 from .records import expected, mask_evidence, parse, solver_truth, sound, terminal
-from .storage import RESULTS, Journal, adapter, append, atomic, generation_cost, read_json, rows, stamp, write_json
+from .storage import ORIGINAL_RESULTS, RESULTS, TRACK, Journal, adapter, append, atomic, generation_cost, read_json, rows, stamp, write_json
 
 
 def weights_digest(name):
@@ -62,14 +62,16 @@ def batches(split, n, path, size=8, population=None):
             yield pos, batch, seen
 
 
-def solutions(backend, run, snapshots, split, n, path, replay, stored_traces=None, pool=None, panel=True):
+def solutions(backend, run, snapshots, split, n, path, replay, stored_traces=None, pool=None, panel=True,
+              repetition_penalty=REPETITION_PENALTY):
     policy = run.name if run and run.role == "solver" else None
     for pos, batch, seen in batches(split, n, path, population=pool):
         seed = stream_seed("eval", split, pos)
         if stored_traces is not None and all(p.key in stored_traces for p in batch):
             traces = [stored_traces[p.key] for p in batch]
         else:
-            traces = backend.generate([backend.prompt("solver", p) for p in batch], policy, "eval_solver", seed, False)
+            traces = backend.generate([backend.prompt("solver", p) for p in batch], policy, "eval_solver", seed, False,
+                                      repetition_penalty)
         histories = chain(backend, batch, traces, snapshots, 3, seed) if replay else [[] for _ in batch]
         ballots = votes(backend, batch, traces, seed, snapshots) if replay and panel else [[] for _ in batch]
         for p, t, h, v in zip(batch, traces, histories, ballots, strict=True):
@@ -226,3 +228,45 @@ def stack_replay(route,final=False):
     scored = read_cohort(target.with_suffix(".jsonl"),saved,judge=True)
     write_json(target.with_suffix(".json"),dict(time=stamp(),phase=phase,weights=weights,source=source.name,n=len(scored),
                **generation_cost(name,backend.totals)))
+
+
+# GRPOConfig.repetition_penalty defaults to 1.0, so this is how the solver decoded during training.
+# https://huggingface.co/docs/trl/v1.19.0/en/grpo_trainer#trl.GRPOConfig
+PLAIN_PENALTY = 1.0
+
+
+def plain_development(name):
+    """Decoder sensitivity check (amendment of 8 December 2026): the same 32 greedy development answers at penalty 1.0.
+
+    Global context: registered development files decoded the solver with the inherited repetition penalty of 1.1
+    (backend.REPETITION_PENALTY). This writes `development-plain.jsonl` and `development-plain.json` beside them and
+    leaves the registered files untouched. Only the solver decodes and only the exact checker grades, so no judge runs.
+    """
+    from .online_solvers import NAMES, recipe
+    folder = RESULTS / name
+    marker = folder / "development-plain.json"
+    if marker.is_file():
+        return read_json(marker)
+    profile = active_profile() or read_json(ORIGINAL_RESULTS / "calibrated/profile.json")
+    if name in NAMES:
+        run = recipe(name)
+    elif TRACK != "calibrated":
+        raise ValueError("Decoder checks of the Qwen2.5-judge solvers and the base use STUDY_TRACK=calibrated")
+    else:
+        run = next((r for r in [*matrix(profile), *matched_runs(profile)] if r.name == name and r.role == "solver"), None)
+        if not run and name != "base":
+            raise ValueError(f"{name} is not a solver evaluated on the calibrated development problems")
+    if run and not (folder / "trained.json").is_file():
+        raise ValueError(f"Train {name} before its decoder check")
+    pool = population(profile, "dev", 32)
+    backend = Backend(Journal(name + "-development-plain"), frozen=[name if run else None], seed=run.seed if run else 17)
+    backend.prompt_style = profile.get("style", "registered")
+    solutions(backend, run, (), "dev", len(pool), folder / "development-plain.jsonl", False, pool=pool,
+              repetition_penalty=PLAIN_PENALTY)
+    answers = list(rows(folder / "development-plain.jsonl"))
+    if [r["key"] for r in answers] != [p.key for p in pool]:
+        raise ValueError(f"Incomplete decoder check for {name}")
+    result = dict(time=stamp(), repetition_penalty=PLAIN_PENALTY, weights=weights_digest(name) if run else "frozen base",
+                  correct=sum(r["correct"] for r in answers), malformed=sum(r["malformed"] for r in answers), n=len(answers))
+    write_json(marker, result)
+    return result

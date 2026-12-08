@@ -80,6 +80,17 @@ On Windows the device sampler records the llama.cpp process's dedicated and shar
 
 The live dashboard’s “Inspect the latest complete training group” control displays all four solver outputs, their recursive reports and their exact and assigned rewards. Its transcript link streams both processes’ timestamped JSON records from the beginning of the selected run. The public explorer links to the compressed milestone archive. [Live dashboard](http://127.0.0.1:8765/) · [Archive](https://huggingface.co/datasets/BurnyCoder/recursive-judge-grpo-study/tree/main/logs/new-judges)
 
+### Replications and the decoder check
+
+Run `uv run --extra gpu study replications --publish` from the merged `main` checkout. Drop `--publish` to keep results local. It runs the 13 replications approved on 8 December 2026 in the amended order:
+1. the same-seed rerun `new-judges/winner-d2-17r`;
+2. for seeds 29 and 43, the frozen-judge `winner-d1`, `-d2` and `-d3` solvers, then the Qwen2.5-judge `d3`, `d2` and `flat` solvers in the calibrated track;
+3. the repetition-penalty check.
+
+Completed milestones are reused, so run the same command after an interruption. A single run can also be trained and evaluated alone, for example `uv run --extra gpu study train --run new-judges/winner-d2-29` or, with `STUDY_TRACK=calibrated`, `uv run --extra gpu study train --run d3-29`.
+
+`uv run --extra gpu study decoder-check --run NAME` decodes one checkpoint again on the 32 development problems with repetition penalty 1.0. Use `STUDY_TRACK=calibrated` for `base` and the Qwen2.5-judge solvers. The answers go to `development-plain.jsonl` and leave the registered files unchanged. [Amendment](../reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity)
+
 ## Restoring the paused solver
 
 The original study machine retains the paused `top-depth2` trainer directory. On a replacement machine, start from the Git revision containing the interrupted rollout and metric journals. The checkpoint manifest lists an immutable Hugging Face revision, its repository path, and the size and SHA-256 of every file. Download that directory to `$STUDY_STATE/calibrated/runs/top-depth2/trainer/`, preserving the `checkpoint-*` directory name and the `snapshot_*` subdirectories inside it. The model repository also contains the three parent adapters named in the run recipe under `runs/calibrated/`. Place each one under `$STUDY_STATE/calibrated/runs/<parent>/adapter/`. The pinned tokenizer and the study command reconstruct the tokenizer and trainer configuration. [Checkpoint manifest](../results/calibrated/top-depth2/resume-checkpoint.json) · [Run recipe](../results/calibrated/top-depth2/recipe.json) · [Published adapters](https://huggingface.co/BurnyCoder/recursive-judge-grpo-adapters/tree/main/runs/calibrated).

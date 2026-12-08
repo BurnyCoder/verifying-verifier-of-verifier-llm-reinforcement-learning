@@ -170,6 +170,30 @@ A group of four answers with equal rewards gets zero advantage, but AdamW keeps 
 
 **Post hoc collapse pattern (exploratory).** Counting a solver as collapsed when it solved at most 5/32 development problems (a threshold chosen after seeing the scores), 3 of 5 runs rewarded by the original Judge 3 collapsed (collapsed: `d3-17`, `exact-prefix2`, `top-prefix1`; not collapsed: `exact-prefix1`, `top-prefix2`), against 1 of 7 runs rewarded by other judges (collapsed: `alt-exact-solver`; not collapsed: `d2-17`, `d1-17`, `flat-17`, `exact-prefix3`, `top-prefix3`, `top-depth1`). Runs that never updated (`exact-depth1`, `exact-depth2`) are excluded, and the exact, gated and shuffled controls are listed in the table above. The comparison is post hoc, uses one seed per arm and the arms also differ in their lower judges.
 
+### Run-level replication
+
+Pre-specified in the [amendment of 8 December 2026](reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) before any of these runs. 0 of 13 replication runs have a development result. Each count is the number of the 32 development problems with every step exact in one greedy answer. A run with 5 or fewer counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.
+
+| Judges | Arm | Seed 17 | Seed 29 | Seed 43 | Mean (range) | Collapsed at seed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Frozen Qwen3.5-4B judges | `d1` | 18 | pending | pending | pending | none |
+| Frozen Qwen3.5-4B judges | `d2` | 29 | pending | pending | pending | none |
+| Frozen Qwen3.5-4B judges | `d3` | 27 | pending | pending | pending | none |
+| Qwen2.5-1.5B judges | `d3` | 3 | pending | pending | pending | 17 |
+| Qwen2.5-1.5B judges | `d2` | 25 | pending | pending | pending | none |
+| Qwen2.5-1.5B judges | `flat` | 24 | pending | pending | pending | none |
+
+A direction counts as replicated only if the per-seed difference has the same sign at all three seeds. With three seeds the two-sided exact sign test cannot fall below 0.25 and the exact 3-against-3 permutation test cannot fall below 0.10, so neither can show significance. Both are reported as specified.
+
+| Judges | Contrast | Seed 17 | Seed 29 | Seed 43 | Mean | Same sign | Sign test p | Permutation p |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Frozen Qwen3.5-4B judges | `d2` − `d1` | +11 | pending | pending | pending | pending | pending | pending |
+| Frozen Qwen3.5-4B judges | `d3` − `d2` | -2 | pending | pending | pending | pending | pending | pending |
+| Qwen2.5-1.5B judges | `d3` − `d2` | -22 | pending | pending | pending | pending | pending | pending |
+| Qwen2.5-1.5B judges | `d3` − `flat` | -21 | pending | pending | pending | pending | pending | pending |
+
+The same-seed rerun `new-judges/winner-d2-17r` has not started.
+
 ## Concrete inputs and outputs
 
 ### What each solver wrote on the same calculation (frozen Qwen3.5-4B judges)
@@ -306,12 +330,12 @@ The original solver and judge adapters all use Qwen2.5-1.5B-Instruct. A solver s
 | calibrated/alt-top-j2 | J2 learns from alt-top-j3, continuing top-j2 | Deferred | Pending | Deferred |
 | calibrated/alt-top-j1 | J1 learns from alt-top-j2, continuing top-j1 | Deferred | Pending | Deferred |
 | calibrated/alt-top-solver | Continue solver, D3, 3 top-down judges, seed 17 | Deferred | Pending | Deferred |
-| calibrated/d3-29 | Fresh solver, D3, seed 29 | Deferred | Pending | Deferred |
-| calibrated/d2-29 | Fresh solver, D2, seed 29 | Deferred | Pending | Deferred |
-| calibrated/flat-29 | Fresh solver, three independent votes, seed 29 | Deferred | Pending | Deferred |
-| calibrated/d3-43 | Fresh solver, D3, seed 43 | Deferred | Pending | Deferred |
-| calibrated/d2-43 | Fresh solver, D2, seed 43 | Deferred | Pending | Deferred |
-| calibrated/flat-43 | Fresh solver, three independent votes, seed 43 | Deferred | Pending | Deferred |
+| calibrated/d3-29 | Fresh solver, D3, seed 29 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
+| calibrated/d2-29 | Fresh solver, D2, seed 29 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
+| calibrated/flat-29 | Fresh solver, three independent votes, seed 29 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
+| calibrated/d3-43 | Fresh solver, D3, seed 43 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
+| calibrated/d2-43 | Fresh solver, D2, seed 43 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
+| calibrated/flat-43 | Fresh solver, three independent votes, seed 43 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
 
 ### Matched trained judge depths
 
@@ -356,6 +380,13 @@ The original solver and judge adapters all use Qwen2.5-1.5B-Instruct. A solver s
 | [new-judges/winner-d1](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d1) | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 17 (addendum) · Qwen3.5-4B | Evaluated | 18/32 (56.2%) exact solver traces | — |
 | [new-judges/winner-d2](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d2) | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 · Qwen3.5-4B | Evaluated | 29/32 (90.6%) exact solver traces | — |
 | [new-judges/winner-d3](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d3) | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 17 · Qwen3.5-4B | Evaluated | 27/32 (84.4%) exact solver traces | — |
+| new-judges/winner-d2-17r | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 rerun (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d1-29 | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 29 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d2-29 | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 29 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d3-29 | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 29 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d1-43 | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 43 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d2-43 | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 43 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| new-judges/winner-d3-43 | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 43 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
 
 ### Solver hardware and train-split calibration
 
@@ -754,6 +785,7 @@ Copy `.env.example` to `.env` to move checkpoints and the model cache to a large
 | `uv run --extra gpu study evaluate --run d3-17` | Scores a trained run on development problems |
 | `uv run --extra gpu study frozen-judges` | Screens and confirms frozen GGUF judges |
 | `uv run --extra gpu study online-solvers` | Trains solvers rewarded by the confirmed frozen judge |
+| `uv run --extra gpu study replications` | Runs the seed replicates, the same-seed rerun and the repetition-penalty check of the 8 December 2026 amendment |
 | `uv run --extra gpu study solver-fit` | One-update hardware probes of other solver precisions and backbones |
 | `uv run study dashboard` | Live local explorer during training |
 | `uv run study report` | Regenerates every table, figure, animation, the paper and the README results from `results/` |
@@ -801,10 +833,11 @@ One manifest, `matrix()` in [`src/study/design.py`](src/study/design.py), lists 
 - [ ] Train the alternating top-down judges and solver (`alt-top-*`).
 - [ ] Evaluate every finished checkpoint once on the sealed held-out problems.
 - [ ] Release complete paired held-out results, positive and negative examples, and the reproducible analysis.
-- [ ] Repeat the frozen Qwen3.5-4B solver comparison with more seeds.
+- [ ] Repeat the frozen Qwen3.5-4B solver comparison with seeds 29 and 43 and a same-seed rerun.
+- [ ] Decode every development checkpoint again at repetition penalty 1.0.
 - [ ] Train matched solvers from the pretraining-only [Qwen3.5-2B-Base](https://huggingface.co/Qwen/Qwen3.5-2B-Base) candidate. [Hardware protocol](reports/solver-precision.md)
 
-The first nine items are ticked automatically by `study report` from the result files.
+All items except the last are ticked automatically by `study report` from the result files.
 
 ## References
 

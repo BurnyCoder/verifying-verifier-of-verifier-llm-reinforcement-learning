@@ -105,6 +105,9 @@ def inventory(root, profile, observed, contrasts=None):
         r = records.get(name,{})
         group = "Matched trained judge depths" if spec in extras else "Main solver and judge study"
         state = "Deferred" if deferred else "Planned"
+        replicate = read_json(root/"new-judges/replication-plan.json",{}).get("original_track",())
+        if name in replicate:
+            state = "Approved 8 December 2026 (replication amendment)"
         if r.get("completed_final"):
             state = "Final complete"
         elif r.get("completed_development"):
@@ -173,6 +176,11 @@ def inventory(root, profile, observed, contrasts=None):
         ("winner-d1", "Fresh Qwen2.5 solver, selected frozen J1 reward, seed 17 (addendum)", True),
         ("winner-d2", "Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17", True),
         ("winner-d3", "Fresh Qwen2.5 solver, selected frozen J3 reward, seed 17", True),
+        # Seed replicates and the same-seed rerun of the 8 December 2026 amendment (reports/amendments.md).
+        *((("winner-d2-17r", "Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 rerun (replication)", True),
+           *((f"winner-d{d}-{s}", f"Fresh Qwen2.5 solver, selected frozen J{d} reward, seed {s} (replication)", True)
+             for s in (29, 43) for d in (1, 2, 3)))
+          if (root/"new-judges/replication-plan.json").is_file() else ()),
     ):
         if key == "winner-d1" and not (root/"new-judges/one-judge-plan.json").is_file():
             continue
