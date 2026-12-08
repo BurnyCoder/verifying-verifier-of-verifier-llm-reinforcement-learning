@@ -10,9 +10,10 @@ repetition-penalty check. `report.collect()` calls `collect_replication`; README
 from itertools import combinations
 from math import comb
 
+from .online_evidence import audit_intervention
 from .online_report import exact_scores, same_input_gradients
 from .run_variance import COLLAPSE
-from .storage import read_json
+from .storage import read_json, rows
 from .tables import markdown
 
 SEEDS = (17, 29, 43)
@@ -105,7 +106,9 @@ def collect_replication(root, keys):
                      parent=development_count(root/RERUN_PARENT, "solutions.jsonl", keys),
                      correct=development_count(root/RERUN, "solutions.jsonl", keys),
                      initial=[read_json(root/n/"recipe.json", {}).get("initial_adapter_sha256") for n in (RERUN_PARENT, RERUN)],
-                     resumed=read_json(root/RERUN/"trained.json", {}).get("resumed_at"))
+                     resumed=read_json(root/RERUN/"trained.json", {}).get("resumed_at"),
+                     # Would Judge 1 alone have given the same relative GRPO credit on the rerun's own answers?
+                     credit=audit_intervention(rows(root/RERUN/"rollouts.jsonl"), 1, 2))
     decoder = []
     for folder in sorted({p.parent for p in root.rglob("development-plain.json")}):
         name = folder.relative_to(root).as_posix()
@@ -174,6 +177,9 @@ def rerun_text(rerun):
         parts.append("Every logged update so far sampled the same answers with the same credit.")
     parts.append(f"Before that point, {rerun['mismatched']} of {rerun['compared']} updates with mixed rewards logged a "
                  "different gradient norm on identical inputs.")
+    credit = rerun["credit"]
+    parts.append(f"On the rerun's own training answers, Judge 2 changed the relative credit Judge 1 alone would have given "
+                 f"in {credit['changed_credit_groups']} of {credit['groups']} groups.")
     if rerun["correct"] is not None:
         parts.append(f"Development: {rerun['correct']} of 32 against {rerun['parent']} of 32 for `winner-d2`.")
     return " ".join(parts)

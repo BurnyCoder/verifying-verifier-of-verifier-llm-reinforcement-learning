@@ -284,7 +284,10 @@ def highlights(data, table):
             text += (f" A same-seed rerun of the two-judge solver, with the identical recipe and initial adapter, solved "
                      f"{rerun['correct']}/32 against {rerun['parent']}/32 for the original run: a difference of "
                      f"{abs(rerun['correct']-rerun['parent'])} problems with no change in reward, against the "
-                     f"{abs(two['correct']-one['correct'])}-problem gap between the two- and one-judge runs.")
+                     f"{abs(two['correct']-one['correct'])}-problem gap between the two- and one-judge runs. On its own "
+                     f"training answers Judge 2 changed Judge 1's credit in {rerun['credit']['changed_credit_groups']}/"
+                     f"{rerun['credit']['groups']} groups, so it optimized essentially the one-judge reward and still "
+                     f"solved {rerun['correct']-one['correct']:+d} problems relative to the one-judge run.")
         bullets.append(text + " Single seed; the one-judge arm was registered after the deeper scores were known.")
     review = (data.get("depth_review") or [None])[0]
     deep, shallow = find.get(("original", "d3-17")), find.get(("original", "d2-17"))
