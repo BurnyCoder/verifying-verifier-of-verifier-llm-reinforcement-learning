@@ -89,6 +89,16 @@ def contrast(counts, upper, lower):
     return row
 
 
+def decodable(root):
+    """Every trained solver checkpoint evaluated on the 32 calibrated development problems, as results paths."""
+    from .design import matched_runs, matrix
+    from .online_solvers import NAMES
+    profile = read_json(root/"calibrated/profile.json")
+    calibrated = [r.name for r in [*matrix(profile), *matched_runs(profile)] if r.role == "solver"]
+    return ["calibrated/base", *(f"calibrated/{n}" for n in calibrated if (root/"calibrated"/n/"trained.json").is_file()),
+            *(n for n in NAMES if (root/n/"trained.json").is_file())]
+
+
 def gpu_limit(root):
     """Runs and decoder checks left out under the owner's one-hour GPU cap (second amendment of 8 December 2026)."""
     return read_json(root/"new-judges/replication-plan.json", {}).get("gpu_limit", {})
@@ -196,30 +206,41 @@ def replication_text(data, root=""):
     done, scheduled = completed(data)
     cap = (f" The owner later capped further GPU use at one hour, so {13 - scheduled} of the 13 runs were not run "
            f"([GPU cap]({root}reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication))." if data["skipped"] else "")
+    runs = "run has" if done == 1 else "runs have"
     text = ("### Run-level replication\n\n"
             f"Pre-specified in the [amendment of 8 December 2026]({root}reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) "
-            f"before any of these runs.{cap} {done} of {scheduled} scheduled replication runs have a development result. Each count is the number "
-            f"of the {n} development problems with every step exact in one greedy answer. A run with {COLLAPSE} or fewer "
-            "counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.\n\n")
-    text += markdown(["Judges", "Arm", "Seed 17", "Seed 29", "Seed 43", "Mean (range)", "Collapsed at seed"],
-                     spread_rows(data["counts"], data["skipped"])) + "\n\n"
-    text += ("A direction counts as replicated only if the per-seed difference has the same sign at all three seeds. "
-             "With three seeds the two-sided exact sign test cannot fall below 0.25 and the exact 3-against-3 permutation "
-             "test cannot fall below 0.10, so neither can show significance. Both are reported as specified.\n\n")
-    text += markdown(["Judges", "Contrast", "Seed 17", "Seed 29", "Seed 43", "Mean", "Same sign", "Sign test p",
-                      "Permutation p"], contrast_rows(data["contrasts"], data["skipped"])) + "\n\n"
+            f"before any of these runs.{cap} {done} of {scheduled} scheduled replication {runs} a development result. "
+            f"Each count is the number of the {n} development problems with every step exact in one greedy answer. A run "
+            f"with {COLLAPSE} or fewer counts as collapsed; that threshold was set after the seed-17 runs and fixed before "
+            "the new seeds.\n\n")
+    new_seed_runs = {run_name(f, a, s) for f, spec in FAMILIES.items() for a in spec["arms"] for s in NEW_SEEDS}
+    if new_seed_runs <= set(data["skipped"]):
+        # Every seed-29 and seed-43 cell would read "not run": say so once instead of printing two empty tables.
+        text += ("No seed-29 or seed-43 run was trained, so the spread within each arm, the per-seed contrasts and the "
+                 "new-seed collapse check have no data. The seed-17 counts are in the results table above.\n\n")
+    else:
+        text += markdown(["Judges", "Arm", "Seed 17", "Seed 29", "Seed 43", "Mean (range)", "Collapsed at seed"],
+                         spread_rows(data["counts"], data["skipped"])) + "\n\n"
+        text += ("A direction counts as replicated only if the per-seed difference has the same sign at all three seeds. "
+                 "With three seeds the two-sided exact sign test cannot fall below 0.25 and the exact 3-against-3 "
+                 "permutation test cannot fall below 0.10, so neither can show significance. Both are reported as "
+                 "specified.\n\n")
+        text += markdown(["Judges", "Contrast", "Seed 17", "Seed 29", "Seed 43", "Mean", "Same sign", "Sign test p",
+                          "Permutation p"], contrast_rows(data["contrasts"], data["skipped"])) + "\n\n"
     text += rerun_text(data["rerun"]) + "\n\n"
     if data["decoder"]:
         rows = [[f"`{r['name']}`", cell(r["registered"]), cell(r["plain"]),
                  f"{r['plain']-r['registered']:+d}" if None not in (r["plain"], r["registered"]) else "pending"]
                 for r in data["decoder"]]
-        moved = [r["name"] for r in data["decoder"] if None not in (r["plain"], r["registered"])
-                 and (r["plain"] <= COLLAPSE) != (r["registered"] <= COLLAPSE)]
+        moved = [f"`{r['name']}`, {r['registered']}/32 to {r['plain']}/32" for r in data["decoder"]
+                 if None not in (r["plain"], r["registered"]) and (r["plain"] <= COLLAPSE) != (r["registered"] <= COLLAPSE)]
         text += ("**Decoder sensitivity.** Registered development answers were decoded with the repetition penalty of "
                  "1.1 inherited from the Qwen2.5 generation config; training rollouts used 1.0. The same checkpoints "
-                 f"decoded greedily at 1.0 on the same problems. Runs whose collapse class changes: {len(moved)} of "
-                 f"{len(data['decoder'])}."
+                 f"were decoded greedily at 1.0 on the same problems. Runs whose collapse class changes: {len(moved)} of "
+                 f"{len(data['decoder'])}" + (f" ({'; '.join(moved)})" if moved else "") + "."
                  + (f" Under the GPU cap, {len(data['decoder'])} of the {len(data['decoder_planned'])} listed checkpoints "
-                    "were decoded in its priority order; the rest were not run." if data["decoder_planned"] else "")
+                    "were decoded" + ("." if len(data["decoder"]) >= len(data["decoder_planned"])
+                                      else " in its priority order; the rest were not run.")
+                    if data["decoder_planned"] else "")
                  + "\n\n" + markdown(["Run", "Penalty 1.1 (registered)", "Penalty 1.0", "Change"], rows) + "\n\n")
     return text

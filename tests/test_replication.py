@@ -54,7 +54,8 @@ def test_collect_reads_registered_files_and_shows_pending_runs(tmp_path):
     assert data["decoder"] == [dict(name="calibrated/d3-17", registered=0, plain=2)]
     assert data["rerun"] is None
     text = replication_text(data)
-    assert "1 of 13 scheduled replication runs" in text and "pending" in text and "1 of 1" in text
+    assert "1 of 13 scheduled replication run has" in text and "pending" in text and "1 of 1" in text
+    assert "Runs whose collapse class changes: 0 of 1." in text
     write_json(root/"new-judges/replication-plan.json", dict(gpu_limit=dict(
         not_run=["new-judges/winner-d1-29", "new-judges/winner-d1-43", "calibrated/d3-29"],
         decoder_check=["calibrated/base", "calibrated/d3-17"])))
@@ -62,6 +63,12 @@ def test_collect_reads_registered_files_and_shows_pending_runs(tmp_path):
     assert "3 of the 13 runs were not run" in text and "1 of 10 scheduled" in text and "1 of the 2 listed" in text
     frozen_d1 = next(r for r in text.splitlines() if r.startswith("| Frozen") and "`d1` |" in r)
     assert frozen_d1.split(" | ")[3:6] == ["not run", "not run", "not run"]
+    from study.replication import FAMILIES, NEW_SEEDS, run_name
+    every = [run_name(f, a, s) for f, spec in FAMILIES.items() for a in spec["arms"] for s in NEW_SEEDS]
+    write_json(root/"new-judges/replication-plan.json", dict(gpu_limit=dict(not_run=every, decoder_check=["calibrated/d3-17"])))
+    text = replication_text(collect_replication(root, KEYS))
+    assert "No seed-29 or seed-43 run was trained" in text and "| Seed 29 |" not in text
+    assert "1 of the 1 listed checkpoints were decoded." in text and "the rest" not in text
 
 
 def test_rerun_reports_initial_digest_and_first_divergence(tmp_path):
