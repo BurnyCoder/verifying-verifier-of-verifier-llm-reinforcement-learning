@@ -887,7 +887,7 @@ def build():
     audit = REPORTS/"reviews/independent-audit-2026-12-08.md"
     variance = run_variance.variance_text(data["variance"], data["glance"]) + (
         "What the 8 December 2026 audit changed, and why: [independent audit](../reviews/independent-audit-2026-12-08.md).\n\n"
-        if audit.is_file() else "")
+        if audit.is_file() else "") + replication.replication_text(data["replication"], "../../")
     atomic(experiments/"learnings.md","# Experimental learnings\n\n"+online_full+link_to_findings+variance+("\n".join(notes) or "No experimental observations yet.")+"\n")
     core=[r for r in data["runs"] if r["name"]!="base" and not r["diagnostic"] and not r["supplemental"]]
     complete=sum(r["completed_final"] for r in core)

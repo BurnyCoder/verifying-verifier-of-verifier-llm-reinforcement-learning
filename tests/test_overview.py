@@ -145,3 +145,19 @@ def test_finding_labels_follow_the_interval_and_whether_the_reward_changed():
     assert label(dict(interval=[-.5, -.1])) == "Negative"
     assert label(dict(interval=[-.15, 0.0])) == "Inconclusive"
     assert label(dict(interval=[.15, .5]), informative=False) == "Not attributable to the reward rule"
+
+
+def test_frozen_bullet_compares_the_same_seed_rerun_with_the_depth_gap():
+    from study.overview import highlights
+
+    rows = [dict(family="frozen", key=f"new-judges/winner-d{d}", correct=c, n=32, signal=None, change=None)
+            for d, c in ((1, 18), (2, 29), (3, 27))]
+    change = dict(delta=.3, interval=[.1, .5])
+    step = dict(changed_credit_groups=0, groups=256)
+    data = dict(online_solvers=dict(three_depths=dict(
+        contrasts=dict(two_minus_one=change, three_minus_two=change),
+        interventions=[dict(lower=1, upper=2, **step), dict(lower=2, upper=3, **step)])),
+        replication=dict(rerun=dict(correct=20, parent=29)))
+    text = highlights(data, rows)
+    assert "- **Not attributable to the reward rule" in text
+    assert "solved 20/32 against 29/32" in text and "a difference of 9 problems" in text and "11-problem gap" in text

@@ -179,16 +179,19 @@ def rerun_text(rerun):
     return " ".join(parts)
 
 
-def replication_text(data):
-    """README and summary section. Pending cells stay visible so the table never hides a missing run."""
+def replication_text(data, root=""):
+    """README, paper and learnings section; `root` prefixes repository links (``"../../"`` from reports/experiments).
+
+    Pending and not-run cells stay visible so the table never hides a missing run.
+    """
     if not data:
         return ""
     n = data["n"]
     done, scheduled = completed(data)
     cap = (f" The owner later capped further GPU use at one hour, so {13 - scheduled} of the 13 runs were not run "
-           "([GPU cap](reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication))." if data["skipped"] else "")
+           f"([GPU cap]({root}reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication))." if data["skipped"] else "")
     text = ("### Run-level replication\n\n"
-            "Pre-specified in the [amendment of 8 December 2026](reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) "
+            f"Pre-specified in the [amendment of 8 December 2026]({root}reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) "
             f"before any of these runs.{cap} {done} of {scheduled} scheduled replication runs have a development result. Each count is the number "
             f"of the {n} development problems with every step exact in one greedy answer. A run with {COLLAPSE} or fewer "
             "counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.\n\n")
