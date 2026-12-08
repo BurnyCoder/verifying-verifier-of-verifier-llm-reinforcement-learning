@@ -1,0 +1,40 @@
+{
+  "calls": 2048,
+  "input_tokens": 753334,
+  "output_tokens": 20973,
+  "elapsed_seconds": 951.8400000001275,
+  "prompt_ms": 612178.146,
+  "generation_ms": 321007.066,
+  "gpu_engines": [
+    {
+      "engine": "Copy",
+      "seconds": 22.579910800000007,
+      "interval_seconds": 2649.870287899998,
+      "usable": 516,
+      "discarded": 0
+    },
+    {
+      "engine": "3D",
+      "seconds": 574.8217382000001,
+      "interval_seconds": 2649.870287899998,
+      "usable": 516,
+      "discarded": 0
+    }
+  ],
+  "graphs": [
+    {
+      "log": "2026-12-08T01-12-57.026+00-00-server.log",
+      "sha256": "5b6de9ba3650b352c6b38af73e3013bd36539ccedb8ad4f25e866e15c2d26bc0",
+      "graph_assignments": {
+        "CUDA0": 7911
+      }
+    },
+    {
+      "log": "2026-12-08T14-40-13.290+00-00-server.log",
+      "sha256": "a67856cf30c2e70b065bdfaf309fef4da0413de5c95a65e16baff4fb84ae6103",
+      "graph_assignments": {
+        "CUDA0": 11559
+      }
+    }
+  ]
+}

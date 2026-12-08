@@ -240040,7 +240040,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/d3-29",
       "treatment": "Fresh solver, D3, seed 29",
-      "status": "Approved 8 December 2026 (replication amendment)",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240049,7 +240049,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/d2-29",
       "treatment": "Fresh solver, D2, seed 29",
-      "status": "Approved 8 December 2026 (replication amendment)",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240058,7 +240058,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/flat-29",
       "treatment": "Fresh solver, three independent votes, seed 29",
-      "status": "Approved 8 December 2026 (replication amendment)",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240067,7 +240067,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/d3-43",
       "treatment": "Fresh solver, D3, seed 43",
-      "status": "Approved 8 December 2026 (replication amendment)",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240076,7 +240076,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/d2-43",
       "treatment": "Fresh solver, D2, seed 43",
-      "status": "Approved 8 December 2026 (replication amendment)",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240085,7 +240085,7 @@
       "group": "Main solver and judge study",
       "id": "calibrated/flat-43",
       "treatment": "Fresh solver, three independent votes, seed 43",
-      "status": "Approved 8 December 2026 (replication amendment)",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "Deferred",
       "evidence": null
@@ -240355,16 +240355,16 @@
       "group": "Newer frozen Qwen judges",
       "id": "new-judges/winner-d2-17r",
       "treatment": "Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 rerun (replication) · Qwen3.5-4B",
-      "status": "Scheduled",
+      "status": "Trained",
       "result": "Pending",
       "held_out": "—",
-      "evidence": null
+      "evidence": "https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d2-17r"
     },
     {
       "group": "Newer frozen Qwen judges",
       "id": "new-judges/winner-d1-29",
       "treatment": "Fresh Qwen2.5 solver, selected frozen J1 reward, seed 29 (replication) · Qwen3.5-4B",
-      "status": "Scheduled",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "—",
       "evidence": null
@@ -240373,7 +240373,7 @@
       "group": "Newer frozen Qwen judges",
       "id": "new-judges/winner-d2-29",
       "treatment": "Fresh Qwen2.5 solver, selected frozen J2 reward, seed 29 (replication) · Qwen3.5-4B",
-      "status": "Scheduled",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "—",
       "evidence": null
@@ -240382,7 +240382,7 @@
       "group": "Newer frozen Qwen judges",
       "id": "new-judges/winner-d3-29",
       "treatment": "Fresh Qwen2.5 solver, selected frozen J3 reward, seed 29 (replication) · Qwen3.5-4B",
-      "status": "Scheduled",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "—",
       "evidence": null
@@ -240391,7 +240391,7 @@
       "group": "Newer frozen Qwen judges",
       "id": "new-judges/winner-d1-43",
       "treatment": "Fresh Qwen2.5 solver, selected frozen J1 reward, seed 43 (replication) · Qwen3.5-4B",
-      "status": "Scheduled",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "—",
       "evidence": null
@@ -240400,7 +240400,7 @@
       "group": "Newer frozen Qwen judges",
       "id": "new-judges/winner-d2-43",
       "treatment": "Fresh Qwen2.5 solver, selected frozen J2 reward, seed 43 (replication) · Qwen3.5-4B",
-      "status": "Scheduled",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "—",
       "evidence": null
@@ -240409,7 +240409,7 @@
       "group": "Newer frozen Qwen judges",
       "id": "new-judges/winner-d3-43",
       "treatment": "Fresh Qwen2.5 solver, selected frozen J3 reward, seed 43 (replication) · Qwen3.5-4B",
-      "status": "Scheduled",
+      "status": "Not run (one-hour GPU cap, 8 December 2026)",
       "result": "Pending",
       "held_out": "—",
       "evidence": null
@@ -248793,8 +248793,46 @@
           "first_mismatch": null
         },
         {
+          "left": "winner-d1",
+          "right": "winner-d2-17r",
+          "seed": 17,
+          "first_answer_difference": 5,
+          "first_credit_difference": null,
+          "compared": 2,
+          "mismatched": 1,
+          "first_mismatch": {
+            "update": 3,
+            "left": 19.375,
+            "right": 17.75
+          }
+        },
+        {
           "left": "winner-d2",
           "right": "winner-d3",
+          "seed": 17,
+          "first_answer_difference": 3,
+          "first_credit_difference": null,
+          "compared": 1,
+          "mismatched": 0,
+          "first_mismatch": null
+        },
+        {
+          "left": "winner-d2",
+          "right": "winner-d2-17r",
+          "seed": 17,
+          "first_answer_difference": 5,
+          "first_credit_difference": null,
+          "compared": 2,
+          "mismatched": 1,
+          "first_mismatch": {
+            "update": 3,
+            "left": 18.625,
+            "right": 17.75
+          }
+        },
+        {
+          "left": "winner-d3",
+          "right": "winner-d2-17r",
           "seed": 17,
           "first_answer_difference": 3,
           "first_credit_difference": null,
@@ -249081,8 +249119,53 @@
       }
     },
     "n": 32,
-    "rerun": null,
+    "rerun": {
+      "first_answer_difference": 5,
+      "first_credit_difference": null,
+      "compared": 2,
+      "mismatched": 1,
+      "first_mismatch": {
+        "update": 3,
+        "left": 18.625,
+        "right": 17.75
+      },
+      "parent": 29,
+      "correct": null,
+      "initial": [
+        "ab3878076992e76c7a0564c053405ae0463c0809a9e61620cf5c35e96f1954d8",
+        "ab3878076992e76c7a0564c053405ae0463c0809a9e61620cf5c35e96f1954d8"
+      ],
+      "resumed": 104
+    },
     "decoder": [],
+    "skipped": [
+      "new-judges/winner-d1-29",
+      "new-judges/winner-d2-29",
+      "new-judges/winner-d3-29",
+      "new-judges/winner-d1-43",
+      "new-judges/winner-d2-43",
+      "new-judges/winner-d3-43",
+      "calibrated/d3-29",
+      "calibrated/d2-29",
+      "calibrated/flat-29",
+      "calibrated/d3-43",
+      "calibrated/d2-43",
+      "calibrated/flat-43"
+    ],
+    "decoder_planned": [
+      "calibrated/base",
+      "calibrated/d3-17",
+      "calibrated/d2-17",
+      "new-judges/winner-d1",
+      "new-judges/winner-d2",
+      "new-judges/winner-d3",
+      "new-judges/winner-d2-17r",
+      "calibrated/flat-17",
+      "calibrated/exact-prefix2",
+      "calibrated/top-prefix1",
+      "calibrated/alt-exact-solver",
+      "calibrated/oracle-17"
+    ],
     "contrasts": {
       "frozen": [
         {

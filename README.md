@@ -34,7 +34,7 @@ For example, a solver can give the right final answer to (4 + 3) × 2 while reco
 - **Negative for three judges: with Qwen2.5-1.5B-Instruct judges, the three-judge solver ended far below the two-judge solver.** It solved 3/32 development problems, against 25/32 (two minus three: +68.75 percentage points, paired 95% interval +50.0 to +84.4). On the same 1,024 training answers of the three-judge run, Judge 3 rewarded 61.1% of correct and 64.7% of wrong answers; Judge 2 would have rewarded 72.2% and 68.1%, and substituting it changed relative credit in 81/256 updates. In the last quarter of training, 15/256 of the three-judge run's samples were exactly correct, against 186/256 for the two-judge run, and Judge 3 rewarded 169 of its 241 wrong samples. Collapse to at most 5/32 also happened in 3 of 5 runs rewarded by the original Judge 3 (`d3-17`, `exact-prefix2`, `top-prefix1`) and in 1 of 7 runs rewarded by other judges (`alt-exact-solver`). So collapse is not unique to Judge 3, and one seed per arm cannot separate the judge's effect from run-to-run variance. Single seed 17; post hoc diagnosis.
 - **Controls: with an exact reward the solver learned the task.** With the same Qwen2.5-1.5B-Instruct judges and seed, the solver reached 32/32 with the exact checker as reward (control) and 31/32 with Judge 3's verdict gated by the checker (ablation), against 5/32 with Judge 3's rewards shuffled within each group (control) and 3/32 with Judge 3 alone. Paired differences from Judge 3 alone, in percentage points with 95% intervals: exact checker +90.62 [+78.1, +100.0], gated +87.50 [+75.0, +96.9], shuffled +6.25 [-6.2, +18.8]. Single seed; each arm changes only the reward.
 - **Negative: the fitted exact-label judge stack approved every answer.** It approved 32, 32, 32 of 32 starting-solver answers at depths one, two and three, including 12, 12, 12 of the 12 incorrect ones (fixed-answer replay: the solver's answers stay fixed and only the judges change). During `exact-prefix3` training the same three judges rewarded 1,023 of 1,024 samples, so that solver received a non-zero gradient on only 1 of 256 updates.
-- **Negative: same-seed runs are not reproducible.** In 9 of 16 pairs of same-seed solver runs with comparable updates, identical prompts, answers and credit produced different logged gradient norms. Some arms moved far on almost no reward information: `exact-prefix3` (1 informative update, 25/32); `top-depth1` (3 informative updates, 25/32); `alt-exact-solver` (2 informative updates, 2/32). AdamW keeps stepping on its momentum after a single informative group. `exact-depth1`, `exact-depth2` never updated and equal the starting solver. Direct evidence from gradient norms logged on identical inputs; see [run-to-run variance](#run-to-run-variance).
+- **Negative: same-seed runs are not reproducible.** In 11 of 19 pairs of same-seed solver runs with comparable updates, identical prompts, answers and credit produced different logged gradient norms. Some arms moved far on almost no reward information: `exact-prefix3` (1 informative update, 25/32); `top-depth1` (3 informative updates, 25/32); `alt-exact-solver` (2 informative updates, 2/32). AdamW keeps stepping on its momentum after a single informative group. `exact-depth1`, `exact-depth2` never updated and equal the starting solver. Direct evidence from gradient norms logged on identical inputs; see [run-to-run variance](#run-to-run-variance).
 - **Negative: judge rewards paid for malformed answers.** The judge rewards have no format check. In `top-prefix1`, the judges rewarded 321 of 453 malformed solver answers, and the number of malformed answers per training quarter was 17, 109, 148, 179. In `d3-17` they rewarded 49 of 93. Training logs of single runs.
 - **Evidence audit: Judge 3 rarely checks the evidence it reviews.** When one number in Judge 2's report was altered, frozen Qwen3.5-4B endorsed the sound report and located and repaired the altered one on 10/64 fresh pairs, against 1/64 for Qwen2.5-1.5B-Instruct (+14.06 percentage points, paired 95% interval +6.25 to +23.44). With the evidence masked, both passed 0/64 and 0/64. Fixed solver answers on a confirmation cohort specified before inference with these judges.
 - **Still open.** The preregistered three-seed held-out comparison has not run, so every solver score above is a single-seed estimate on 32 development problems; the training-log and evidence-audit figures use their own stated denominators.
@@ -127,7 +127,10 @@ These are descriptive, post hoc comparisons on one training seed, each arm answe
 | --- | --- | --- | --- | --- | --- |
 | Frozen Qwen3.5-4B | `winner-d1` · `winner-d2` | 3 | 2 | update 3: 19.375 vs 18.625 | answers differ at update 8 |
 | Frozen Qwen3.5-4B | `winner-d1` · `winner-d3` | 1 | 0 | — | answers differ at update 3 |
+| Frozen Qwen3.5-4B | `winner-d1` · `winner-d2-17r` | 2 | 1 | update 3: 19.375 vs 17.75 | answers differ at update 5 |
 | Frozen Qwen3.5-4B | `winner-d2` · `winner-d3` | 1 | 0 | — | answers differ at update 3 |
+| Frozen Qwen3.5-4B | `winner-d2` · `winner-d2-17r` | 2 | 1 | update 3: 18.625 vs 17.75 | answers differ at update 5 |
+| Frozen Qwen3.5-4B | `winner-d3` · `winner-d2-17r` | 1 | 0 | — | answers differ at update 3 |
 | Qwen2.5-1.5B-Instruct | `d3-17` · `d2-17` | 2 | 1 | update 2: 8.1875 vs 7.9688 | credit differs at update 3 |
 | Qwen2.5-1.5B-Instruct | `d3-17` · `shuffle-17` | 1 | 0 | — | credit differs at update 2 |
 | Qwen2.5-1.5B-Instruct | `d3-17` · `exact-prefix1` | 2 | 1 | update 2: 8.1875 vs 7.9062 | credit differs at update 3 |
@@ -172,27 +175,27 @@ A group of four answers with equal rewards gets zero advantage, but AdamW keeps 
 
 ### Run-level replication
 
-Pre-specified in the [amendment of 8 December 2026](reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) before any of these runs. 0 of 13 replication runs have a development result. Each count is the number of the 32 development problems with every step exact in one greedy answer. A run with 5 or fewer counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.
+Pre-specified in the [amendment of 8 December 2026](reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) before any of these runs. The owner later capped further GPU use at one hour, so 12 of the 13 runs were not run ([GPU cap](reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication)). 0 of 1 scheduled replication runs have a development result. Each count is the number of the 32 development problems with every step exact in one greedy answer. A run with 5 or fewer counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.
 
 | Judges | Arm | Seed 17 | Seed 29 | Seed 43 | Mean (range) | Collapsed at seed |
 | --- | --- | --- | --- | --- | --- | --- |
-| Frozen Qwen3.5-4B judges | `d1` | 18 | pending | pending | pending | none |
-| Frozen Qwen3.5-4B judges | `d2` | 29 | pending | pending | pending | none |
-| Frozen Qwen3.5-4B judges | `d3` | 27 | pending | pending | pending | none |
-| Qwen2.5-1.5B judges | `d3` | 3 | pending | pending | pending | 17 |
-| Qwen2.5-1.5B judges | `d2` | 25 | pending | pending | pending | none |
-| Qwen2.5-1.5B judges | `flat` | 24 | pending | pending | pending | none |
+| Frozen Qwen3.5-4B judges | `d1` | 18 | not run | not run | not run | none |
+| Frozen Qwen3.5-4B judges | `d2` | 29 | not run | not run | not run | none |
+| Frozen Qwen3.5-4B judges | `d3` | 27 | not run | not run | not run | none |
+| Qwen2.5-1.5B judges | `d3` | 3 | not run | not run | not run | 17 |
+| Qwen2.5-1.5B judges | `d2` | 25 | not run | not run | not run | none |
+| Qwen2.5-1.5B judges | `flat` | 24 | not run | not run | not run | none |
 
 A direction counts as replicated only if the per-seed difference has the same sign at all three seeds. With three seeds the two-sided exact sign test cannot fall below 0.25 and the exact 3-against-3 permutation test cannot fall below 0.10, so neither can show significance. Both are reported as specified.
 
 | Judges | Contrast | Seed 17 | Seed 29 | Seed 43 | Mean | Same sign | Sign test p | Permutation p |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Frozen Qwen3.5-4B judges | `d2` − `d1` | +11 | pending | pending | pending | pending | pending | pending |
-| Frozen Qwen3.5-4B judges | `d3` − `d2` | -2 | pending | pending | pending | pending | pending | pending |
-| Qwen2.5-1.5B judges | `d3` − `d2` | -22 | pending | pending | pending | pending | pending | pending |
-| Qwen2.5-1.5B judges | `d3` − `flat` | -21 | pending | pending | pending | pending | pending | pending |
+| Frozen Qwen3.5-4B judges | `d2` − `d1` | +11 | not run | not run | not run | not run | not run | not run |
+| Frozen Qwen3.5-4B judges | `d3` − `d2` | -2 | not run | not run | not run | not run | not run | not run |
+| Qwen2.5-1.5B judges | `d3` − `d2` | -22 | not run | not run | not run | not run | not run | not run |
+| Qwen2.5-1.5B judges | `d3` − `flat` | -21 | not run | not run | not run | not run | not run | not run |
 
-The same-seed rerun `new-judges/winner-d2-17r` has not started.
+`winner-d2-17r` started from the same initial adapter as `winner-d2` (SHA-256 of the LoRA state). An operating-system restart interrupted it; it resumed from its update-104 checkpoint, which restores the optimizer, scheduler and random-generator state. `winner-d2` ran without a resume. Its sampled answers first differed at update 5. Before that point, 1 of 2 updates with mixed rewards logged a different gradient norm on identical inputs.
 
 ## Concrete inputs and outputs
 
@@ -330,12 +333,12 @@ The original solver and judge adapters all use Qwen2.5-1.5B-Instruct. A solver s
 | calibrated/alt-top-j2 | J2 learns from alt-top-j3, continuing top-j2 | Deferred | Pending | Deferred |
 | calibrated/alt-top-j1 | J1 learns from alt-top-j2, continuing top-j1 | Deferred | Pending | Deferred |
 | calibrated/alt-top-solver | Continue solver, D3, 3 top-down judges, seed 17 | Deferred | Pending | Deferred |
-| calibrated/d3-29 | Fresh solver, D3, seed 29 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
-| calibrated/d2-29 | Fresh solver, D2, seed 29 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
-| calibrated/flat-29 | Fresh solver, three independent votes, seed 29 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
-| calibrated/d3-43 | Fresh solver, D3, seed 43 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
-| calibrated/d2-43 | Fresh solver, D2, seed 43 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
-| calibrated/flat-43 | Fresh solver, three independent votes, seed 43 | Approved 8 December 2026 (replication amendment) | Pending | Deferred |
+| calibrated/d3-29 | Fresh solver, D3, seed 29 | Not run (one-hour GPU cap, 8 December 2026) | Pending | Deferred |
+| calibrated/d2-29 | Fresh solver, D2, seed 29 | Not run (one-hour GPU cap, 8 December 2026) | Pending | Deferred |
+| calibrated/flat-29 | Fresh solver, three independent votes, seed 29 | Not run (one-hour GPU cap, 8 December 2026) | Pending | Deferred |
+| calibrated/d3-43 | Fresh solver, D3, seed 43 | Not run (one-hour GPU cap, 8 December 2026) | Pending | Deferred |
+| calibrated/d2-43 | Fresh solver, D2, seed 43 | Not run (one-hour GPU cap, 8 December 2026) | Pending | Deferred |
+| calibrated/flat-43 | Fresh solver, three independent votes, seed 43 | Not run (one-hour GPU cap, 8 December 2026) | Pending | Deferred |
 
 ### Matched trained judge depths
 
@@ -380,13 +383,13 @@ The original solver and judge adapters all use Qwen2.5-1.5B-Instruct. A solver s
 | [new-judges/winner-d1](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d1) | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 17 (addendum) · Qwen3.5-4B | Evaluated | 18/32 (56.2%) exact solver traces | — |
 | [new-judges/winner-d2](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d2) | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 · Qwen3.5-4B | Evaluated | 29/32 (90.6%) exact solver traces | — |
 | [new-judges/winner-d3](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d3) | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 17 · Qwen3.5-4B | Evaluated | 27/32 (84.4%) exact solver traces | — |
-| new-judges/winner-d2-17r | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 rerun (replication) · Qwen3.5-4B | Scheduled | Pending | — |
-| new-judges/winner-d1-29 | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 29 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
-| new-judges/winner-d2-29 | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 29 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
-| new-judges/winner-d3-29 | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 29 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
-| new-judges/winner-d1-43 | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 43 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
-| new-judges/winner-d2-43 | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 43 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
-| new-judges/winner-d3-43 | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 43 (replication) · Qwen3.5-4B | Scheduled | Pending | — |
+| [new-judges/winner-d2-17r](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d2-17r) | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 rerun (replication) · Qwen3.5-4B | Trained | Pending | — |
+| new-judges/winner-d1-29 | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 29 (replication) · Qwen3.5-4B | Not run (one-hour GPU cap, 8 December 2026) | Pending | — |
+| new-judges/winner-d2-29 | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 29 (replication) · Qwen3.5-4B | Not run (one-hour GPU cap, 8 December 2026) | Pending | — |
+| new-judges/winner-d3-29 | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 29 (replication) · Qwen3.5-4B | Not run (one-hour GPU cap, 8 December 2026) | Pending | — |
+| new-judges/winner-d1-43 | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 43 (replication) · Qwen3.5-4B | Not run (one-hour GPU cap, 8 December 2026) | Pending | — |
+| new-judges/winner-d2-43 | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 43 (replication) · Qwen3.5-4B | Not run (one-hour GPU cap, 8 December 2026) | Pending | — |
+| new-judges/winner-d3-43 | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 43 (replication) · Qwen3.5-4B | Not run (one-hour GPU cap, 8 December 2026) | Pending | — |
 
 ### Solver hardware and train-split calibration
 

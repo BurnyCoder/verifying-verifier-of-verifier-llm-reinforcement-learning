@@ -72,7 +72,10 @@ Starting accuracy uses greedy decoding on the same train-split calibration probl
 | --- | --- | --- | --- | --- | --- |
 | Frozen Qwen3.5-4B | `winner-d1` · `winner-d2` | 3 | 2 | update 3: 19.375 vs 18.625 | answers differ at update 8 |
 | Frozen Qwen3.5-4B | `winner-d1` · `winner-d3` | 1 | 0 | — | answers differ at update 3 |
+| Frozen Qwen3.5-4B | `winner-d1` · `winner-d2-17r` | 2 | 1 | update 3: 19.375 vs 17.75 | answers differ at update 5 |
 | Frozen Qwen3.5-4B | `winner-d2` · `winner-d3` | 1 | 0 | — | answers differ at update 3 |
+| Frozen Qwen3.5-4B | `winner-d2` · `winner-d2-17r` | 2 | 1 | update 3: 18.625 vs 17.75 | answers differ at update 5 |
+| Frozen Qwen3.5-4B | `winner-d3` · `winner-d2-17r` | 1 | 0 | — | answers differ at update 3 |
 | Qwen2.5-1.5B-Instruct | `d3-17` · `d2-17` | 2 | 1 | update 2: 8.1875 vs 7.9688 | credit differs at update 3 |
 | Qwen2.5-1.5B-Instruct | `d3-17` · `shuffle-17` | 1 | 0 | — | credit differs at update 2 |
 | Qwen2.5-1.5B-Instruct | `d3-17` · `exact-prefix1` | 2 | 1 | update 2: 8.1875 vs 7.9062 | credit differs at update 3 |

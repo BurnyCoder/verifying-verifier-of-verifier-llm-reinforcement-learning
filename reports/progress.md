@@ -149,6 +149,6 @@ The timing pilot selected 256 updates per block at 38.3 seconds per pilot update
 
 The independent audit of 8 December 2026 found that same-seed runs are not bit-reproducible, so single-run differences are not reward effects, and corrected the claims that relied on them. [Independent audit](reviews/independent-audit-2026-12-08.md) · [Run-to-run variance](experiments/learnings.md)
 
-Replications approved on 8 December 2026: 0 of 13 runs have a development result, and 0 checkpoints have the repetition-penalty check. [Amendment](amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity)
+Replications approved on 8 December 2026: 0 of 1 scheduled runs have a development result (12 left out under the owner's one-hour GPU cap), and 0 checkpoints have the repetition-penalty check. [Amendment](amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity)
 
 Time targets, monitoring cadence and milestone order are in the [plan](plan.md). The [experiment index](experiments/experiments.md) contains available development observations.
