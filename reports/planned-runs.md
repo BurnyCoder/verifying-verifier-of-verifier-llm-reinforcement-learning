@@ -36,3 +36,9 @@ The [matched-depth extension](matched-depth-protocol.md) adds four fresh shallow
 These are developmental checks ahead of scaling the reward comparison. The first original solver block retains its own name, data, checkpoints and scores. [Decision thresholds](learnability-preregistration.md) · [Measurements](learnability.md)
 
 The independent frozen-judge confirmation qualified Qwen3.5-4B for two online arms. Both train a fresh original solver, with successive J2 or J3 rewards, and receive the same development evaluation. [Registered online matrix](newer-frozen-judges.md#online-solver-comparison) · [Status and measurements](run-inventory.md)
+
+## Note added 8 December 2026: role labels and the development cohort
+
+The README, paper and explorer label arms as method, baseline, control or ablation. These labels were assigned after the runs in [`src/study/overview.py`](../src/study/overview.py); this matrix registers the arms and their order but not their roles. The registered primary comparison, three minus two judges on the sealed held-out problems over seeds 17, 29 and 43, is unchanged.
+
+Every development score uses the first 32 problems of the learnability confirmation partition ([`benchmark.population`](../src/study/benchmark.py) calls `curriculum_problems(family, "confirm", 32)`). The first 48 problems of the same partition formed the confirmation gate in the table above and its first 16 formed the judge audit ([`learnability.py`](../src/study/learnability.py)). Development scores are therefore not independent of the selection of the arithmetic population. The held-out test problems come from a separate reserved range and have not been read. [Independent audit](reviews/independent-audit-2026-12-08.md)
