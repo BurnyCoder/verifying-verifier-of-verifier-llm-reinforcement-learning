@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-08",
+  "parent": "online-plan.json",
+  "status": "Approved by the owner after the independent audit, before any replication run",
+  "rerun": {"name": "new-judges/winner-d2-17r", "parent": "new-judges/winner-d2", "seed": 17},
+  "seeds": [29, 43],
+  "depths": [1, 2, 3],
+  "original_track": ["d3-29", "d2-29", "flat-29", "d3-43", "d2-43", "flat-43"],
+  "outcome": "Every step exact in one greedy response per shared development problem",
+  "collapse_threshold": 5,
+  "contrasts": {"frozen": ["d2 minus d1", "d3 minus d2"], "original": ["d3 minus d2", "d3 minus flat"]},
+  "replicated_direction": "same sign of the per-seed difference at seeds 17, 29 and 43",
+  "decoder_check": {"repetition_penalty": 1.0, "files": ["development-plain.jsonl", "development-plain.json"]}
+}
