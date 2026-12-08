@@ -874,7 +874,11 @@ def build():
     methods_table=markdown(["Run","Role","Reward","Seed","Problem source","Dev. parsed","Dev. exact","Held-out exact"],methods)
     atomic(experiments/"experiments.md","# Experiment index\n\n"+online_full+ledger_links+"\n\nThe original and calibrated training comparisons use grouped reinforcement learning with one active LoRA adapter on Qwen2.5-1.5B-Instruct. The solver predicts values in signed-integer expression trees. Judges predict evidence records about earlier outputs. A parsed output supplies the required number of integers. An exact output also gets every field right. The hardware trials state the backbone and storage precision for each disposable update.\n\n"+methods_table+"\n\n[Update counts and sample sizes](../summary.md) · [Objectives and curricula](../planned-runs.md) · [Analysis protocol](../preregistration.md)\n\n"+references+"\n")
     link_to_findings = "[Frozen judge comparisons and independent confirmation](new-judges/learnings.md).\n\n" if findings else ""
-    atomic(experiments/"learnings.md","# Experimental learnings\n\n"+online_full+link_to_findings+("\n".join(notes) or "No experimental observations yet.")+"\n")
+    audit = REPORTS/"reviews/independent-audit-2026-12-08.md"
+    variance = run_variance.variance_text(data["variance"], data["glance"]) + (
+        "What the 8 December 2026 audit changed, and why: [independent audit](../reviews/independent-audit-2026-12-08.md).\n\n"
+        if audit.is_file() else "")
+    atomic(experiments/"learnings.md","# Experimental learnings\n\n"+online_full+link_to_findings+variance+("\n".join(notes) or "No experimental observations yet.")+"\n")
     core=[r for r in data["runs"] if r["name"]!="base" and not r["diagnostic"] and not r["supplemental"]]
     complete=sum(r["completed_final"] for r in core)
     trained=sum(r["updates"] is not None for r in core)
@@ -900,6 +904,10 @@ def build():
             recipe = read_json(root/r["name"]/"recipe.json", {})
             if r["name"]!="base" and r["updates"] is None and recipe and operations.get("campaign")!="deferred":
                 activity.append(f"{r['name']} has scored {r['groups']} complete rollout groups against its target of {recipe['updates']}. The live dashboard reads incoming observations between releases.")
+    if (REPORTS/"reviews/independent-audit-2026-12-08.md").is_file():
+        activity.append("The independent audit of 8 December 2026 found that same-seed runs are not bit-reproducible, "
+                        "so single-run differences are not reward effects, and corrected the claims that relied on them. "
+                        "[Independent audit](reviews/independent-audit-2026-12-08.md) · [Run-to-run variance](experiments/learnings.md)")
     atomic(REPORTS/"progress.md",f"# Progress · {date}\n\n{trained} of {data['planned']} registered training blocks have completed. {complete} have completed final evaluation. {status}\n\n"+"\n\n".join(activity)+"\n\nTime targets, monitoring cadence and milestone order are in the [plan](plan.md). The [experiment index](experiments/experiments.md) contains available development observations.\n")
     paper(data,date)
     return data

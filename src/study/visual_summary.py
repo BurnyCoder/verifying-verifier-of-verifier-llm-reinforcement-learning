@@ -67,8 +67,8 @@ def architecture(path):
         "#f1ecf7", ROLE_COLORS["Ablation"], 10)
     box(ax, 3.3, 2.0, 9.0, 2.05, "GRPO update (TRL GRPOTrainer)",
         "4 sampled traces per problem; credit A = (r − mean) / (sd + 0.0001)\n"
-        "one pass per batch, so the ε = 0.2 clip never binds; no KL term (β = 0); only the LoRA weights change\n"
-        "identical rewards in a group give zero credit", PAPER)
+        "one pass per batch, so the ε = 0.2 clip never binds; no KL term (β = 0)\n"
+        "identical rewards in a group give zero credit; only the LoRA weights change", PAPER)
     box(ax, .2, .15, 18.65, 1.45, "Exact integer checker",
         "executes every numbered step and labels every solver and judge field  ·  scores every evaluation  ·  "
         "is the reward only in the oracle and hybrid arms", "#eef6ec", green)
@@ -146,12 +146,12 @@ def twitter_card(table, data, path):
     fig.text(.04, .93, "Does a third LLM judge improve GRPO rewards?", fontsize=30, weight="bold", color=INK)
     fig.text(.04, .875, "Verifying a verifier of a verifier: a solver learns from the verdict of 1, 2 or 3 recursive "
              "LLM judges, and an exact checker grades everything.", fontsize=15, color="#355")
-    axes = [fig.add_axes(rect) for rect in ((.05, .3, .36, .5), (.47, .3, .5, .5))]
+    axes = [fig.add_axes(rect) for rect in ((.05, .34, .36, .46), (.47, .34, .5, .46))]
     for ax, family in zip(axes, ("frozen", "original"), strict=True):
         score_bars(ax, pick(table, family, HEADLINE[family]), FAMILIES[family], 12)
-    role_legend(fig, .205, 13)
+    role_legend(fig, .245, 13)
     for i, line in enumerate(takeaways(table, data)):
-        fig.text(.05, .16-.04*i, "•  "+line, fontsize=14.5, color=INK)
+        fig.text(.05, .195-.035*i, "•  "+line, fontsize=14.5, color=INK)
     fig.text(.05, .045, cohort(table) + " · error bars: Wilson 95% · differences: paired bootstrap 95% CI",
              fontsize=11.5, color="#556")
     fig.text(.05, .015, GITHUB.removeprefix("https://"), fontsize=11.5, color="#556")
