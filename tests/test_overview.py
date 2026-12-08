@@ -157,7 +157,8 @@ def test_frozen_bullet_compares_the_same_seed_rerun_with_the_depth_gap():
     data = dict(online_solvers=dict(three_depths=dict(
         contrasts=dict(two_minus_one=change, three_minus_two=change),
         interventions=[dict(lower=1, upper=2, **step), dict(lower=2, upper=3, **step)])),
-        replication=dict(rerun=dict(correct=20, parent=29)))
+        replication=dict(rerun=dict(correct=20, parent=29, credit=dict(changed_credit_groups=0, groups=256))))
     text = highlights(data, rows)
     assert "- **Not attributable to the reward rule" in text
     assert "solved 20/32 against 29/32" in text and "a difference of 9 problems" in text and "11-problem gap" in text
+    assert "credit in 0/256 groups" in text and "still solved +2 problems" in text

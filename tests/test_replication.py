@@ -70,7 +70,10 @@ def test_rerun_reports_initial_digest_and_first_divergence(tmp_path):
     def rollouts(folder, answers_by_update, norms):
         for step, group in enumerate(answers_by_update):
             for answer, reward in group:
-                append(folder/"rollouts.jsonl", dict(step=step, answer=answer, reward=reward, expected=[1, 0, 0]))
+                # Judge 2 confirms Judge 1's verdict, so substituting Judge 1 changes no credit.
+                reports = ["1,0,1", "1,0,1,1,0,1"] if reward else ["0,1,1", "1,0,1,0,1,1"]
+                append(folder/"rollouts.jsonl", dict(step=step, answer=answer, reward=reward, label=reward,
+                                                     reports=reports, expected=[1, 0, 0]))
         for step, norm in enumerate(norms, 1):
             append(folder/"metrics.jsonl", dict(step=step, grad_norm=norm))
 
@@ -83,6 +86,7 @@ def test_rerun_reports_initial_digest_and_first_divergence(tmp_path):
     assert (rerun["first_answer_difference"], rerun["compared"], rerun["mismatched"]) == (3, 2, 1)
     text = rerun_text(rerun)
     assert "the same initial adapter" in text and "update 3" in text and "1 of 2" in text
+    assert rerun["credit"]["groups"] == 3 and "in 0 of 3 groups" in text
 
 
 def test_decoder_check_loads_one_backend_and_skips_finished_checkpoints(tmp_path, monkeypatch):
