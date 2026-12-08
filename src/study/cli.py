@@ -197,11 +197,13 @@ def replication_campaign(public):
             # Priority order of the cap; checks beyond the hour are reported as not run.
             checks = [(c, n, f) for path in cap["decoder_check"] for c, n, f in checks
                       if path == (f"calibrated/{n}" if c == "calibrated" else n)]
-        for cohort, name, folder in checks:
-            with track(cohort):
-                trained = name == "base" or (folder/name/"trained.json").is_file()
-                if trained and not (folder/name/"development-plain.json").is_file():
-                    worker("decoder-check", "--run", name)
+        # One process per results track loads the model once and decodes each listed checkpoint in order.
+        for cohort in dict.fromkeys(c for c, _, _ in checks):
+            pending = [n for c, n, f in checks if c == cohort and (n == "base" or (f/n/"trained.json").is_file())
+                       and not (f/n/"development-plain.json").is_file()]
+            if pending:
+                with track(cohort):
+                    worker("decoder-check", "--run", *pending)
         if public:
             worker("publish", "--milestone", "replication-decoder-check")
         else:
@@ -284,8 +286,8 @@ def main():
     evaluate=actions.add_parser("evaluate")
     evaluate.add_argument("--run",required=True,choices=["base",*names])
     evaluate.add_argument("--final",action="store_true")
-    actions.add_parser("decoder-check",help="Decode one development checkpoint again at repetition penalty 1.0"
-                       ).add_argument("--run",required=True,choices=["base",*names])
+    actions.add_parser("decoder-check",help="Decode development checkpoints again at repetition penalty 1.0"
+                       ).add_argument("--run",required=True,nargs="+",choices=["base",*names])
     actions.add_parser("replications",help="Run the seed replicates and decoder check of the 8 December 2026 amendment"
                        ).add_argument("--publish",action="store_true")
     stacks=actions.add_parser("stack-replay",description="Measure each fitted judge depth on fixed base-solver answers")
@@ -311,7 +313,7 @@ def main():
         replication_campaign(args.publish)
     elif args.action == "decoder-check":
         from .evaluate import plain_development
-        with study_lock("decoder-check-"+args.run):
+        with study_lock("decoder-check-"+TRACK):
             print(json.dumps(plain_development(args.run)),flush=True)
     elif args.action == "online-solvers":
         from .online_solvers import campaign as online_campaign
