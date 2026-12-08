@@ -278,6 +278,13 @@ def highlights(data, table):
                      f"{pair['first_answer_difference']}, yet logged different gradient norms on identical inputs at "
                      f"update {m['update']} ({m['left']:.5g} vs {m['right']:.5g}). Training is not bit-reproducible, so "
                      "these gaps measure divergence between runs, not an effect of judge depth.")
+        rerun = (data.get("replication") or {}).get("rerun") or {}
+        if rerun.get("correct") is not None:
+            # Same recipe, seed and initial adapter: the only differences are numerical non-determinism and one resume.
+            text += (f" A same-seed rerun of the two-judge solver, with the identical recipe and initial adapter, solved "
+                     f"{rerun['correct']}/32 against {rerun['parent']}/32 for the original run: a difference of "
+                     f"{abs(rerun['correct']-rerun['parent'])} problems with no change in reward, against the "
+                     f"{abs(two['correct']-one['correct'])}-problem gap between the two- and one-judge runs.")
         bullets.append(text + " Single seed; the one-judge arm was registered after the deeper scores were known.")
     review = (data.get("depth_review") or [None])[0]
     deep, shallow = find.get(("original", "d3-17")), find.get(("original", "d2-17"))
