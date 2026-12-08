@@ -175,7 +175,7 @@ A group of four answers with equal rewards gets zero advantage, but AdamW keeps 
 
 ### Run-level replication
 
-Pre-specified in the [amendment of 8 December 2026](reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) before any of these runs. The owner later capped further GPU use at one hour, so 12 of the 13 runs were not run ([GPU cap](reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication)). 0 of 1 scheduled replication runs have a development result. Each count is the number of the 32 development problems with every step exact in one greedy answer. A run with 5 or fewer counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.
+Pre-specified in the [amendment of 8 December 2026](reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) before any of these runs. The owner later capped further GPU use at one hour, so 12 of the 13 runs were not run ([GPU cap](reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication)). 1 of 1 scheduled replication runs have a development result. Each count is the number of the 32 development problems with every step exact in one greedy answer. A run with 5 or fewer counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.
 
 | Judges | Arm | Seed 17 | Seed 29 | Seed 43 | Mean (range) | Collapsed at seed |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -195,7 +195,7 @@ A direction counts as replicated only if the per-seed difference has the same si
 | Qwen2.5-1.5B judges | `d3` − `d2` | -22 | not run | not run | not run | not run | not run | not run |
 | Qwen2.5-1.5B judges | `d3` − `flat` | -21 | not run | not run | not run | not run | not run | not run |
 
-`winner-d2-17r` started from the same initial adapter as `winner-d2` (SHA-256 of the LoRA state). An operating-system restart interrupted it; it resumed from its update-104 checkpoint, which restores the optimizer, scheduler and random-generator state. `winner-d2` ran without a resume. Its sampled answers first differed at update 5. Before that point, 1 of 2 updates with mixed rewards logged a different gradient norm on identical inputs.
+`winner-d2-17r` started from the same initial adapter as `winner-d2` (SHA-256 of the LoRA state). An operating-system restart interrupted it; it resumed from its update-104 checkpoint, which restores the optimizer, scheduler and random-generator state. `winner-d2` ran without a resume. Its sampled answers first differed at update 5. Before that point, 1 of 2 updates with mixed rewards logged a different gradient norm on identical inputs. Development: 32 of 32 against 29 of 32 for `winner-d2`.
 
 ## Concrete inputs and outputs
 
@@ -383,7 +383,7 @@ The original solver and judge adapters all use Qwen2.5-1.5B-Instruct. A solver s
 | [new-judges/winner-d1](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d1) | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 17 (addendum) · Qwen3.5-4B | Evaluated | 18/32 (56.2%) exact solver traces | — |
 | [new-judges/winner-d2](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d2) | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 · Qwen3.5-4B | Evaluated | 29/32 (90.6%) exact solver traces | — |
 | [new-judges/winner-d3](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d3) | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 17 · Qwen3.5-4B | Evaluated | 27/32 (84.4%) exact solver traces | — |
-| [new-judges/winner-d2-17r](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d2-17r) | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 rerun (replication) · Qwen3.5-4B | Trained | Pending | — |
+| [new-judges/winner-d2-17r](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d2-17r) | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 rerun (replication) · Qwen3.5-4B | Evaluated | 32/32 (100.0%) exact solver traces | — |
 | new-judges/winner-d1-29 | Fresh Qwen2.5 solver, selected frozen J1 reward, seed 29 (replication) · Qwen3.5-4B | Not run (one-hour GPU cap, 8 December 2026) | Pending | — |
 | new-judges/winner-d2-29 | Fresh Qwen2.5 solver, selected frozen J2 reward, seed 29 (replication) · Qwen3.5-4B | Not run (one-hour GPU cap, 8 December 2026) | Pending | — |
 | new-judges/winner-d3-29 | Fresh Qwen2.5 solver, selected frozen J3 reward, seed 29 (replication) · Qwen3.5-4B | Not run (one-hour GPU cap, 8 December 2026) | Pending | — |

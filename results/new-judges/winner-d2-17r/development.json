@@ -1,0 +1,39 @@
+{
+  "time": "2026-12-08T15:14:44.939+00:00",
+  "weights": "415435f239e4e57519fe663d7dda852dcc827b50df8f9bffcc8f8fe717dd81f3",
+  "correct": 32,
+  "n": 32,
+  "judge_cost": {
+    "calls": 96,
+    "input_tokens": 40863,
+    "output_tokens": 1095,
+    "elapsed_seconds": 47.77799999999115,
+    "prompt_ms": 29902.765,
+    "generation_ms": 17096.801,
+    "gpu_engines": [
+      {
+        "engine": "Copy",
+        "seconds": 0.9159238,
+        "interval_seconds": 51.14754700000001,
+        "usable": 10,
+        "discarded": 0
+      },
+      {
+        "engine": "3D",
+        "seconds": 29.0695733,
+        "interval_seconds": 51.14754700000001,
+        "usable": 10,
+        "discarded": 0
+      }
+    ],
+    "graphs": [
+      {
+        "log": "2026-12-08T15-13-29.412+00-00-server.log",
+        "sha256": "056215532072efa7211949682acba1019d8a9d9ab6563e3bbc5429dd3bae8ad5",
+        "graph_assignments": {
+          "CUDA0": 935
+        }
+      }
+    ]
+  }
+}

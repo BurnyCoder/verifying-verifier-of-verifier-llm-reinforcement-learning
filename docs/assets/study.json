@@ -240355,8 +240355,8 @@
       "group": "Newer frozen Qwen judges",
       "id": "new-judges/winner-d2-17r",
       "treatment": "Fresh Qwen2.5 solver, selected frozen J2 reward, seed 17 rerun (replication) · Qwen3.5-4B",
-      "status": "Trained",
-      "result": "Pending",
+      "status": "Evaluated",
+      "result": "32/32 (100.0%) exact solver traces",
       "held_out": "—",
       "evidence": "https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges/winner-d2-17r"
     },
@@ -249130,7 +249130,7 @@
         "right": 17.75
       },
       "parent": 29,
-      "correct": null,
+      "correct": 32,
       "initial": [
         "ab3878076992e76c7a0564c053405ae0463c0809a9e61620cf5c35e96f1954d8",
         "ab3878076992e76c7a0564c053405ae0463c0809a9e61620cf5c35e96f1954d8"
