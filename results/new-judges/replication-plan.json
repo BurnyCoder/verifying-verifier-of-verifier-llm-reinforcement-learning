@@ -2,13 +2,83 @@
   "date": "2026-12-08",
   "parent": "online-plan.json",
   "status": "Approved by the owner after the independent audit, before any replication run",
-  "rerun": {"name": "new-judges/winner-d2-17r", "parent": "new-judges/winner-d2", "seed": 17},
-  "seeds": [29, 43],
-  "depths": [1, 2, 3],
-  "original_track": ["d3-29", "d2-29", "flat-29", "d3-43", "d2-43", "flat-43"],
+  "rerun": {
+    "name": "new-judges/winner-d2-17r",
+    "parent": "new-judges/winner-d2",
+    "seed": 17
+  },
+  "seeds": [
+    29,
+    43
+  ],
+  "depths": [
+    1,
+    2,
+    3
+  ],
+  "original_track": [
+    "d3-29",
+    "d2-29",
+    "flat-29",
+    "d3-43",
+    "d2-43",
+    "flat-43"
+  ],
   "outcome": "Every step exact in one greedy response per shared development problem",
   "collapse_threshold": 5,
-  "contrasts": {"frozen": ["d2 minus d1", "d3 minus d2"], "original": ["d3 minus d2", "d3 minus flat"]},
+  "contrasts": {
+    "frozen": [
+      "d2 minus d1",
+      "d3 minus d2"
+    ],
+    "original": [
+      "d3 minus d2",
+      "d3 minus flat"
+    ]
+  },
   "replicated_direction": "same sign of the per-seed difference at seeds 17, 29 and 43",
-  "decoder_check": {"repetition_penalty": 1.0, "files": ["development-plain.jsonl", "development-plain.json"]}
+  "decoder_check": {
+    "repetition_penalty": 1.0,
+    "files": [
+      "development-plain.jsonl",
+      "development-plain.json"
+    ]
+  },
+  "gpu_limit": {
+    "date": "2026-12-08",
+    "hours": 1,
+    "counted_from": "2026-12-08T14:38:20Z",
+    "status": "Owner cap written while the same-seed rerun was training, before any replication development result",
+    "run": [
+      "new-judges/winner-d2-17r"
+    ],
+    "not_run": [
+      "new-judges/winner-d1-29",
+      "new-judges/winner-d2-29",
+      "new-judges/winner-d3-29",
+      "new-judges/winner-d1-43",
+      "new-judges/winner-d2-43",
+      "new-judges/winner-d3-43",
+      "calibrated/d3-29",
+      "calibrated/d2-29",
+      "calibrated/flat-29",
+      "calibrated/d3-43",
+      "calibrated/d2-43",
+      "calibrated/flat-43"
+    ],
+    "decoder_check": [
+      "calibrated/base",
+      "calibrated/d3-17",
+      "calibrated/d2-17",
+      "new-judges/winner-d1",
+      "new-judges/winner-d2",
+      "new-judges/winner-d3",
+      "new-judges/winner-d2-17r",
+      "calibrated/flat-17",
+      "calibrated/exact-prefix2",
+      "calibrated/top-prefix1",
+      "calibrated/alt-exact-solver",
+      "calibrated/oracle-17"
+    ]
+  }
 }
