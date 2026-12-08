@@ -919,7 +919,9 @@ def build():
                         "so single-run differences are not reward effects, and corrected the claims that relied on them. "
                         "[Independent audit](reviews/independent-audit-2026-12-08.md) · [Run-to-run variance](experiments/learnings.md)")
     if data["replication"]:
-        activity.append(f"Replications approved on 8 December 2026: {replication.completed(data['replication'])} of 13 runs have a development result, and "
+        done, scheduled = replication.completed(data["replication"])
+        activity.append(f"Replications approved on 8 December 2026: {done} of {scheduled} scheduled runs have a development result "
+                        f"({13 - scheduled} left out under the owner's one-hour GPU cap), and "
                         f"{len(data['replication']['decoder'])} checkpoints have the repetition-penalty check. "
                         "[Amendment](amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity)")
     atomic(REPORTS/"progress.md",f"# Progress · {date}\n\n{trained} of {data['planned']} registered training blocks have completed. {complete} have completed final evaluation. {status}\n\n"+"\n\n".join(activity)+"\n\nTime targets, monitoring cadence and milestone order are in the [plan](plan.md). The [experiment index](experiments/experiments.md) contains available development observations.\n")

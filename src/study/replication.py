@@ -88,6 +88,11 @@ def contrast(counts, upper, lower):
     return row
 
 
+def gpu_limit(root):
+    """Runs and decoder checks left out under the owner's one-hour GPU cap (second amendment of 8 December 2026)."""
+    return read_json(root/"new-judges/replication-plan.json", {}).get("gpu_limit", {})
+
+
 def collect_replication(root, keys):
     """Counts, contrasts, rerun drift, new-seed collapse and decoder rows from the raw development files."""
     counts = {family: {arm: {seed: development_count(root/run_name(family, arm, seed),
@@ -99,50 +104,57 @@ def collect_replication(root, keys):
         rerun = dict(same_input_gradients(root, RERUN_PARENT, RERUN),
                      parent=development_count(root/RERUN_PARENT, "solutions.jsonl", keys),
                      correct=development_count(root/RERUN, "solutions.jsonl", keys),
-                     initial=[read_json(root/n/"recipe.json", {}).get("initial_adapter_sha256") for n in (RERUN_PARENT, RERUN)])
+                     initial=[read_json(root/n/"recipe.json", {}).get("initial_adapter_sha256") for n in (RERUN_PARENT, RERUN)],
+                     resumed=read_json(root/RERUN/"trained.json", {}).get("resumed_at"))
     decoder = []
     for folder in sorted({p.parent for p in root.rglob("development-plain.json")}):
         name = folder.relative_to(root).as_posix()
         decoder.append(dict(name=name, registered=development_count(folder, registered_file(name), keys),
                             plain=development_count(folder, "development-plain.jsonl", keys)))
-    return dict(counts=counts, n=len(keys), rerun=rerun, decoder=decoder,
+    return dict(counts=counts, n=len(keys), rerun=rerun, decoder=decoder, skipped=gpu_limit(root).get("not_run", []),
+                decoder_planned=gpu_limit(root).get("decoder_check", []),
                 contrasts={family: [contrast(counts[family], *pair) for pair in spec["contrasts"]]
                            for family, spec in FAMILIES.items()})
 
 
 def completed(data):
-    """How many of the 13 replication runs (12 new-seed runs and the rerun) have a development result."""
+    """(runs with a development result, runs still scheduled) out of the 13 replication runs."""
     done = sum(v is not None for f in data["counts"].values() for a in f.values() for s, v in a.items() if s in NEW_SEEDS)
-    return done + ((data["rerun"] or {}).get("correct") is not None)
+    return done + ((data["rerun"] or {}).get("correct") is not None), 13 - len(data["skipped"])
 
 
-def cell(value):
-    return "pending" if value is None else str(value)
+def cell(value, skipped=False):
+    """A count, or why it is missing: left out under the GPU cap, or not finished yet."""
+    return "not run" if value is None and skipped else "pending" if value is None else str(value)
 
 
-def spread_rows(counts, n):
+def spread_rows(counts, skipped):
     rows = []
     for family, spec in FAMILIES.items():
         for arm in spec["arms"]:
             values = [counts[family][arm][s] for s in SEEDS]
+            left_out = [run_name(family, arm, s) in skipped for s in SEEDS]
             done = [v for v in values if v is not None]
-            summary = (f"{sum(done)/len(done):.1f} ({min(done)}–{max(done)})" if len(done) == len(SEEDS) else "pending")
+            summary = (f"{sum(done)/len(done):.1f} ({min(done)}–{max(done)})" if len(done) == len(SEEDS)
+                       else cell(None, any(left_out)))
             collapsed = [str(s) for s, v in zip(SEEDS, values) if v is not None and v <= COLLAPSE]
-            rows.append([spec["label"], f"`{arm}`", *(cell(v) for v in values), summary, ", ".join(collapsed) or "none"])
+            rows.append([spec["label"], f"`{arm}`", *(cell(v, x) for v, x in zip(values, left_out)), summary,
+                         ", ".join(collapsed) or "none"])
     return rows
 
 
-def contrast_rows(contrasts):
+def contrast_rows(contrasts, skipped):
     rows = []
     for family, items in contrasts.items():
         for c in items:
-            seeds = [f"{c['per_seed'][s]:+d}" if s in c["per_seed"] else "pending" for s in SEEDS]
+            left_out = [any(run_name(family, arm, s) in skipped for arm in (c["upper"], c["lower"])) for s in SEEDS]
+            seeds = [f"{c['per_seed'][s]:+d}" if s in c["per_seed"] else cell(None, x) for s, x in zip(SEEDS, left_out)]
+            label = [FAMILIES[family]["label"], f"`{c['upper']}` − `{c['lower']}`", *seeds]
             if c["complete"]:
-                rows.append([FAMILIES[family]["label"], f"`{c['upper']}` − `{c['lower']}`", *seeds, f"{c['mean']:+.2f}",
-                             "yes" if c["same_sign"] else "no", f"{c['sign_p']:.2f}", f"{c['permutation_p']:.2f}"])
+                rows.append([*label, f"{c['mean']:+.2f}", "yes" if c["same_sign"] else "no", f"{c['sign_p']:.2f}",
+                             f"{c['permutation_p']:.2f}"])
             else:
-                rows.append([FAMILIES[family]["label"], f"`{c['upper']}` − `{c['lower']}`", *seeds, "pending", "pending",
-                             "pending", "pending"])
+                rows.append([*label, *[cell(None, any(left_out))]*4])
     return rows
 
 
@@ -151,6 +163,9 @@ def rerun_text(rerun):
         return "The same-seed rerun `new-judges/winner-d2-17r` has not started."
     same = "the same" if rerun["initial"][0] == rerun["initial"][1] else "a different"
     parts = [f"`winner-d2-17r` started from {same} initial adapter as `winner-d2` (SHA-256 of the LoRA state)."]
+    if rerun.get("resumed"):
+        parts.append(f"An operating-system restart interrupted it; it resumed from its update-{rerun['resumed']} checkpoint, "
+                     "which restores the optimizer, scheduler and random-generator state. `winner-d2` ran without a resume.")
     if rerun["first_answer_difference"]:
         parts.append(f"Its sampled answers first differed at update {rerun['first_answer_difference']}.")
     elif rerun["first_credit_difference"]:
@@ -169,19 +184,21 @@ def replication_text(data):
     if not data:
         return ""
     n = data["n"]
-    done = completed(data)
+    done, scheduled = completed(data)
+    cap = (f" The owner later capped further GPU use at one hour, so {13 - scheduled} of the 13 runs were not run "
+           "([GPU cap](reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication))." if data["skipped"] else "")
     text = ("### Run-level replication\n\n"
             "Pre-specified in the [amendment of 8 December 2026](reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) "
-            f"before any of these runs. {done} of 13 replication runs have a development result. Each count is the number "
+            f"before any of these runs.{cap} {done} of {scheduled} scheduled replication runs have a development result. Each count is the number "
             f"of the {n} development problems with every step exact in one greedy answer. A run with {COLLAPSE} or fewer "
             "counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.\n\n")
     text += markdown(["Judges", "Arm", "Seed 17", "Seed 29", "Seed 43", "Mean (range)", "Collapsed at seed"],
-                     spread_rows(data["counts"], n)) + "\n\n"
+                     spread_rows(data["counts"], data["skipped"])) + "\n\n"
     text += ("A direction counts as replicated only if the per-seed difference has the same sign at all three seeds. "
              "With three seeds the two-sided exact sign test cannot fall below 0.25 and the exact 3-against-3 permutation "
              "test cannot fall below 0.10, so neither can show significance. Both are reported as specified.\n\n")
     text += markdown(["Judges", "Contrast", "Seed 17", "Seed 29", "Seed 43", "Mean", "Same sign", "Sign test p",
-                      "Permutation p"], contrast_rows(data["contrasts"])) + "\n\n"
+                      "Permutation p"], contrast_rows(data["contrasts"], data["skipped"])) + "\n\n"
     text += rerun_text(data["rerun"]) + "\n\n"
     if data["decoder"]:
         rows = [[f"`{r['name']}`", cell(r["registered"]), cell(r["plain"]),
@@ -192,6 +209,8 @@ def replication_text(data):
         text += ("**Decoder sensitivity.** Registered development answers were decoded with the repetition penalty of "
                  "1.1 inherited from the Qwen2.5 generation config; training rollouts used 1.0. The same checkpoints "
                  f"decoded greedily at 1.0 on the same problems. Runs whose collapse class changes: {len(moved)} of "
-                 f"{len(data['decoder'])}.\n\n"
-                 + markdown(["Run", "Penalty 1.1 (registered)", "Penalty 1.0", "Change"], rows) + "\n\n")
+                 f"{len(data['decoder'])}."
+                 + (f" Under the GPU cap, {len(data['decoder'])} of the {len(data['decoder_planned'])} listed checkpoints "
+                    "were decoded in its priority order; the rest were not run." if data["decoder_planned"] else "")
+                 + "\n\n" + markdown(["Run", "Penalty 1.1 (registered)", "Penalty 1.0", "Change"], rows) + "\n\n")
     return text
