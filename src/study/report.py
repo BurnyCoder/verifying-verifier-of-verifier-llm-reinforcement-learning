@@ -16,7 +16,7 @@ from .learning_review import check_release, review_text
 from .inventory import GUIDE, HEADERS, grouped, inventory, inventory_markdown
 from .frozen_report import collect_frozen, confirmation_headline, confirmation_review_text, depth_rows as frozen_rows, experiment_pages, frozen_text, interpretation, plot_scores
 from .matched_tables import accuracy_grid, grid_markdown
-from . import online_report, overview, visual_summary
+from . import online_report, overview, run_variance, visual_summary
 from .overview import replace_region, wilson
 from .records import named_values
 from .storage import ORIGINAL_RESULTS, ROOT, atomic, read_json, rows, write_json
@@ -188,11 +188,13 @@ def collect():
                 archive.append(dict(name=name, correct=sum(r["correct"] for r in sample), n=len(sample)))
     contrasts = dict(primary=paired_primary(outcomes), flat=paired_comparison(outcomes,"flat"))
     fit = online_report.fit_results(ORIGINAL_RESULTS/"solver-fit")
+    glance = overview.glance_rows(overview.solver_scores(source, ORIGINAL_RESULTS),
+                                  overview.solver_signals(source, ORIGINAL_RESULTS))
     return dict(runs=runs, inventory=inventory(ORIGINAL_RESULTS,profile,runs,contrasts),
                 online_solvers=online_report.collect_online(ORIGINAL_RESULTS/"new-judges"),
                 solver_fit=fit, solver_fit_assessment=online_report.fit_assessment(fit),
                 newer_judges=collect_frozen(ORIGINAL_RESULTS/"new-judges"), matched_depth=accuracy_grid(source,profile),
-                glance=overview.glance_rows(overview.solver_scores(source, ORIGINAL_RESULTS)),
+                glance=glance, variance=run_variance.collect_variance(source, ORIGINAL_RESULTS, manifest, glance),
                 **contrasts, planned=registered,
                 learnability=learning, profile=profile, original_development=archive,
                 budget=read_json(source/"budget.json"), sealed=(source/"seal.json").is_file(),
@@ -754,7 +756,8 @@ def build():
     # README order: one role-labelled table, concrete outputs, then every detailed section with its heading unchanged.
     glance = ("## Results at a glance\n\n"+overview.glance_markdown(data["glance"])+"\n\n"+GLANCE_NOTE+"\n\n"+
               side_by_side(("online-solvers.png","Exact solver accuracy with frozen Qwen3.5-4B judges and the fraction of groups with mixed rewards"),
-                           ("outcomes.png","Development solver accuracy for every arm, coloured by role")))
+                           ("outcomes.png","Development solver accuracy for every arm, coloured by role"))+
+              run_variance.variance_text(data["variance"], data["glance"]))
     concrete = ("## Concrete inputs and outputs\n\n"+solver_examples+
                 image("examples.png","Every run's output on one common development problem, against the exact steps")+concrete_links(data))
     study_results = ("## Study results\n\n"+image("learnability.png","Learning validation for the exact-reward and shuffled controls")+

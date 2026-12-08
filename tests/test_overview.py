@@ -107,3 +107,41 @@ def test_summary_media_are_drawn_from_outcomes_and_removed_without_evidence(tmp_
     assert Image.open(out/"walkthrough.gif").n_frames == 7
     draw_all(glance_rows(solver_scores(tmp_path/"empty", tmp_path)), {}, out)
     assert sorted(p.name for p in out.iterdir()) == ["architecture.png"]
+
+
+def test_rows_carry_exact_mcnemar_and_holm_within_each_family(tmp_path):
+    source = tmp_path/"calibrated"
+    write_replay(source/"base", [1]*20+[0]*12)
+    write_replay(source/"d3-17", [0]*32)
+    write_replay(source/"oracle-17", [1]*32)
+    write_replay(source/"d2-17", [1]*2+[0]*30)
+    rows = {r["key"]: r for r in glance_rows(solver_scores(source, tmp_path)) if r["family"] == "original"}
+    # Base gains 20 problems over d3 and loses none: p = 2 / 2**20. Oracle: 2 / 2**32. d2: 2 gains, p = 0.5.
+    assert rows["base"]["change"]["mcnemar"] == pytest.approx(2/2**20)
+    assert rows["d2-17"]["change"]["mcnemar"] == pytest.approx(.5)
+    # Holm over three tests: the smallest p is multiplied by 3, the next by 2, the largest by 1 (monotone).
+    assert rows["oracle-17"]["change"]["holm"] == pytest.approx(3*2/2**32)
+    assert rows["base"]["change"]["holm"] == pytest.approx(2*2/2**20)
+    assert rows["d2-17"]["change"]["holm"] == pytest.approx(.5)
+    assert "Exact McNemar p (Holm)" in glance_markdown(list(rows.values()))
+
+
+def test_arms_that_never_updated_are_reported_apart_from_reward_effects(tmp_path):
+    source = tmp_path/"calibrated"
+    write_replay(source/"base", [1]*20+[0]*12)
+    write_replay(source/"d3-17", [0]*32)
+    write_replay(source/"exact-depth1", [1]*20+[0]*12)
+    idle = dict(groups=256, mixed=0, gradient_updates=0, samples=1024, rewarded=1024, malformed=0, malformed_rewarded=0,
+                quarters=[])
+    table = glance_rows(solver_scores(source, tmp_path), {("original", "exact-depth1"): idle})
+    text = glance_markdown(table)
+    assert "Never updated" in text and "(`exact-depth1`)" in text
+    assert "0/256" in text
+
+
+def test_finding_labels_follow_the_interval_and_whether_the_reward_changed():
+    from study.overview import label
+    assert label(dict(interval=[.15, .5])) == "Positive"
+    assert label(dict(interval=[-.5, -.1])) == "Negative"
+    assert label(dict(interval=[-.15, 0.0])) == "Inconclusive"
+    assert label(dict(interval=[.15, .5]), informative=False) == "Not attributable to the reward rule"

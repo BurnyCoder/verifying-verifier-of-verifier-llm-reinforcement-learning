@@ -15,6 +15,15 @@ from .prompts import messages
 from .storage import adapter
 
 
+# Every study run so far decoded evaluations, in-process judge calls and flat votes with the repetition penalty
+# that Transformers merged in from the pinned Qwen2.5-1.5B-Instruct generation_config.json (1.1), because generate()
+# was never given one. TRL's GRPO rollouts use GRPOConfig.repetition_penalty, which defaults to 1.0. The value is now
+# explicit so the registered behaviour is visible; a decoder-sensitivity evaluation passes 1.0.
+# https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/blob/main/generation_config.json
+# https://huggingface.co/docs/transformers/main_classes/text_generation
+REPETITION_PENALTY = 1.1
+
+
 def stream_seed(*parts):
     """Keep evaluator randomness independent of optimizer and rollout RNG streams."""
     digest = hashlib.sha256("|".join(map(str, parts)).encode()).digest()
@@ -158,10 +167,11 @@ class Backend:
             self.model.train(training)
             self.label = old_label
 
-    def generate(self, prompts, snapshot, label, seed, sample):
+    def generate(self, prompts, snapshot, label, seed, sample, repetition_penalty=REPETITION_PENALTY):
         with self.inference(snapshot, label, seed):
             encoded = self.tokenizer(prompts, padding=True, add_special_tokens=False, return_tensors="pt").to("cuda")
             parameters = dict(max_new_tokens=48, do_sample=sample, use_cache=True, top_k=0, top_p=1.0,
-                              temperature=0.8 if sample else 1.0, pad_token_id=self.tokenizer.pad_token_id)
+                              temperature=0.8 if sample else 1.0, pad_token_id=self.tokenizer.pad_token_id,
+                              repetition_penalty=repetition_penalty)
             tokens = self.model.generate(**encoded, **parameters)
             return self.tokenizer.batch_decode(tokens[:, encoded.input_ids.shape[1]:], skip_special_tokens=True)

@@ -29,7 +29,7 @@ def test_full_release_from_synthetic_raw_records(tmp_path):
         write_json(target/"final.json",{"weights":"fixture"})
         (target/"replay.jsonl").write_text(json.dumps(natural)+"\n",encoding="utf-8")
         if spec.name=="d3-17":
-            group=[dict(step=0,sample=i,reward=int(i<2),label=int(i<1)) for i in range(4)]
+            group=[dict(step=0,sample=i,reward=int(i<2),label=int(i<1),expected=[int(i<1),0,20]) for i in range(4)]
             (target/"rollouts.jsonl").write_text("".join(json.dumps(r)+"\n" for r in group),encoding="utf-8")
             (target/"metrics.jsonl").write_text('{"step":1,"loss":0.0}\n',encoding="utf-8")
         if spec.role=="j3":
