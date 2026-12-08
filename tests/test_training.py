@@ -56,3 +56,40 @@ def test_lora_snapshot_and_rng_restored():
     assert torch.equal(gpu_rng,torch.cuda.get_rng_state())
     assert backend.model.training and backend.model.active_adapter=="default"
     assert digest==frozen_fingerprint(backend.model)
+
+
+def test_backend_generation_passes_an_explicit_repetition_penalty():
+    """The registered evaluations used 1.1 from the model's generation config; the value is now passed explicitly."""
+    torch = pytest.importorskip("torch")
+    from contextlib import nullcontext
+
+    from study.backend import REPETITION_PENALTY, Backend
+
+    seen = {}
+
+    class Encoded(dict):
+        __getattr__ = dict.__getitem__
+
+        def to(self, device):
+            return self
+
+    class Tokenizer:
+        pad_token_id = 0
+
+        def __call__(self, prompts, **kwargs):
+            return Encoded(input_ids=torch.zeros((len(prompts), 2), dtype=torch.long))
+
+        def batch_decode(self, tokens, **kwargs):
+            return ["1,0,5"] * len(tokens)
+
+    def generate(**kwargs):
+        seen.update(kwargs)
+        return torch.zeros((1, 3), dtype=torch.long)
+
+    backend = object.__new__(Backend)
+    backend.tokenizer, backend.model = Tokenizer(), SimpleNamespace(generate=generate)
+    backend.inference = lambda *args: nullcontext()
+    assert backend.generate(["p"], None, "j1", 1, False) == ["1,0,5"]
+    assert seen["repetition_penalty"] == REPETITION_PENALTY == 1.1
+    backend.generate(["p"], None, "j1", 1, False, repetition_penalty=1.0)
+    assert seen["repetition_penalty"] == 1.0

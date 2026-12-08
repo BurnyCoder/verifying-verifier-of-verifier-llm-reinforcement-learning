@@ -10,6 +10,7 @@ from statistics import NormalDist, mean
 
 from .design import GITHUB
 from .learnability_analysis import paired_change
+from .run_variance import folder_signal, holm, mcnemar_exact
 from .storage import rows
 from .tables import markdown
 
@@ -19,8 +20,10 @@ Arm = namedtuple("Arm", "family role key label")
 FAMILIES = {"frozen": "Frozen Qwen3.5-4B judges",
             "original": "Qwen2.5-1.5B-Instruct judges"}
 
-# Roles follow reports/planned-runs.md: D3 is the treatment, shallower chains and flat votes are baselines,
-# the untrained, exact and shuffled rewards are controls, and the gated or pre-trained judge stacks are ablations.
+# Roles are descriptive labels assigned by this analysis code after the runs, not part of the registration
+# (reports/planned-runs.md lists the runs without roles): D3 is the treatment, shallower chains and flat votes are
+# baselines, the untrained, exact and shuffled rewards are controls, and the gated or pre-trained judge stacks are
+# ablations. alt-exact-solver starts from the exact-prefix3 solver rather than from the shared fresh adapter.
 ARMS = (
     Arm("frozen", "Method", "new-judges/winner-d3", "Three judges: Judge 3's verdict is the reward"),
     Arm("frozen", "Baseline", "new-judges/winner-d2", "Two judges: Judge 2's verdict"),
@@ -76,35 +79,57 @@ def outcomes(path):
     return {r["key"]: int(r["correct"]) for r in rows(path)}
 
 
+def arm_folder(source, root, arm):
+    """Original-family arms and the shared starting solver live under calibrated/; frozen-judge arms under new-judges/."""
+    return source/arm.key if arm.family == "original" or arm.key == "base" else root/arm.key
+
+
 def solver_scores(source, root):
     """Read every registered arm. Arms whose problem IDs differ from the starting solver's are left out."""
     base = outcomes(source/"base"/"replay.jsonl")
     scores = {family: {} for family in FAMILIES}
     for arm in ARMS:
-        path = (source/arm.key/"replay.jsonl" if arm.family == "original" or arm.key == "base"
-                else root/arm.key/"solutions.jsonl")
-        values = outcomes(path)
+        folder = arm_folder(source, root, arm)
+        values = outcomes(folder/("replay.jsonl" if folder.parent == source else "solutions.jsonl"))
         if values is not None and base is not None and values.keys() == base.keys():
             scores[arm.family][arm.key] = values
     return scores
 
 
-def glance_rows(scores):
-    """One row per registered arm, with the paired difference from that family's three-judge solver."""
+def solver_signals(source, root):
+    """Training-signal summary (run_variance.reward_signal) of every arm that has rollouts, keyed like the table."""
+    signals = {}
+    for arm in ARMS:
+        if arm.key != "base" and (signal := folder_signal(arm_folder(source, root, arm))):
+            signals[arm.family, arm.key] = signal
+    return signals
+
+
+def glance_rows(scores, signals=None):
+    """One row per registered arm, with the paired difference from that family's three-judge solver.
+
+    Each difference carries the seeded percentile bootstrap over problems and an exact McNemar p-value, Holm-adjusted
+    within the judge family. Both condition on the trained checkpoints and say nothing about run-to-run variance.
+    """
     method = {a.family: scores[a.family].get(a.key) for a in ARMS if a.role == "Method"}
     table = []
     for arm in ARMS:
         values = scores[arm.family].get(arm.key)
         reference = method[arm.family]
-        row = dict(family=arm.family, role=arm.role, key=arm.key, label=arm.label,
-                   correct=None, n=None, interval=None, change=None)
+        row = dict(family=arm.family, role=arm.role, key=arm.key, label=arm.label, correct=None, n=None,
+                   interval=None, change=None, signal=(signals or {}).get((arm.family, arm.key)))
         if values:
             row.update(correct=sum(values.values()), n=len(values))
             row["interval"] = wilson(row["correct"]/row["n"], row["n"])
             if reference and arm.role != "Method":
                 # Same seeded paired bootstrap as the registered learnability contrasts (learnability_analysis.py).
                 row["change"] = paired_change(values, reference)
+                row["change"]["mcnemar"] = mcnemar_exact(row["change"]["fixed"], row["change"]["harmed"])
         table.append(row)
+    for family in FAMILIES:
+        tested = [r["change"] for r in table if r["family"] == family and r["change"]]
+        for change, adjusted in zip(tested, holm([c["mcnemar"] for c in tested]), strict=True):
+            change["holm"] = adjusted
     return table
 
 
@@ -124,35 +149,65 @@ def short(row):
     return row["key"].removeprefix("new-judges/winner-")
 
 
+# At most this many updates with a non-zero gradient: the reward carried almost no information about the answers.
+FEW_UPDATES = 5
+
+
+def updates(count):
+    return f"{count} informative update{'s' if count != 1 else ''}"
+
+
+def pvalue(p):
+    """Three decimals, or scientific notation below 0.001."""
+    return f"{p:.3f}" if p >= .001 else f"{p:.1e}"
+
+
 def glance_markdown(table):
     """Render the role-labelled table, then say in words which arms beat or trailed three judges."""
     records, sentences = [], []
     for family, title in FAMILIES.items():
         members = [r for r in table if r["family"] == family]
         groups = {"higher": [], "lower": [], "not distinguishable": []}
+        idle = []
         for r in members:
+            signal = r["signal"]
+            mixed = f"{signal['mixed']}/{signal['groups']}" if signal else "—"
             if r["correct"] is None:
-                records.append([title, r["role"], f"`{short(r)}`", r["label"], "Pending", "—", "—", "—"])
+                records.append([title, r["role"], f"`{short(r)}`", r["label"], mixed, "Pending", "—", "—", "—", "—"])
                 continue
             low, high = r["interval"]
-            difference = interval = "—"
+            difference = interval = test = "—"
             if r["change"]:
                 c = r["change"]
                 difference = f"{100*c['delta']:+.2f}"
                 interval = f"{100*c['interval'][0]:+.1f} to {100*c['interval'][1]:+.1f}"
-                groups[verdict(c)].append(f"{plain(r['label'])} (`{short(r)}`, {difference} pp)")
+                test = f"{pvalue(c['mcnemar'])} ({pvalue(c['holm'])})"
+                name = f"{plain(r['label'])} (`{short(r)}`, {difference} pp"
+                if signal and not signal["gradient_updates"]:
+                    idle.append(f"{plain(r['label'])} (`{short(r)}`)")
+                else:
+                    few = signal and signal["gradient_updates"] <= FEW_UPDATES
+                    groups[verdict(c)].append(name + (f"; only {updates(signal['gradient_updates'])})" if few else ")"))
             records.append([title, f"**{r['role']}**" if r["role"] == "Method" else r["role"], f"`{short(r)}`",
-                            r["label"], f"{r['correct']}/{r['n']} ({100*r['correct']/r['n']:.1f}%)",
-                            f"{100*low:.1f}–{100*high:.1f}", difference, interval])
+                            r["label"], mixed, f"{r['correct']}/{r['n']} ({100*r['correct']/r['n']:.1f}%)",
+                            f"{100*low:.1f}–{100*high:.1f}", difference, interval, test])
         parts = [f"{label} three judges: " + "; ".join(names) for label, names in
                  (("Higher than", groups["higher"]), ("Lower than", groups["lower"]),
                   ("Not distinguishable from", groups["not distinguishable"])) if names]
+        if idle:
+            parts.append("Never updated, because every training group had equal rewards, so the solver is the "
+                         "starting solver: " + "; ".join(idle))
         if parts:
             sentences.append(f"- **{title}.** " + ". ".join(parts) + ".")
-    headers = ["Judges", "Role", "Arm", "Solver reward or treatment", "Exact development solutions",
-               "Wilson 95% (%)", "Minus three judges (pp)", "Paired 95% interval (pp)"]
+    headers = ["Judges", "Role", "Arm", "Solver reward or treatment", "Training groups with mixed rewards",
+               "Exact development solutions", "Wilson 95% (%)", "Minus three judges (pp)",
+               "Paired 95% interval (pp)", "Exact McNemar p (Holm)"]
     return (markdown(headers, records) + "\n\n**In plain words.** \"Higher\" or \"lower\" means the whole paired "
-            "95% interval lies above or below zero.\n\n" + "\n".join(sentences))
+            "95% interval lies above or below zero. A group of four answers with equal rewards gets zero GRPO "
+            "advantage, so the mixed-group column counts the updates whose reward could favour some answers over "
+            "others. These are differences between two trained checkpoints. They are not effects of the reward "
+            "rule, because same-seed runs also diverge (see [run-to-run variance](#run-to-run-variance)).\n\n"
+            + "\n".join(sentences))
 
 
 def group_advantages(rewards):
@@ -181,56 +236,85 @@ def score(row):
     return f"{row['correct']}/{row['n']}"
 
 
+def label(change, informative=True):
+    """Data-driven finding label: a sign needs an interval that excludes zero and a reward that actually differed."""
+    if not informative:
+        return "Not attributable to the reward rule"
+    low, high = change["interval"]
+    return "Positive" if low > 0 else "Negative" if high < 0 else "Inconclusive"
+
+
+def names(arms):
+    return ", ".join(f"`{a}`" for a in arms) or "none"
+
+
 def highlights(data, table):
-    """Positive and negative findings, each with its denominator, interval and kind of evidence."""
+    """Findings with denominators, intervals and the kind of evidence. Labels follow the data, not fixed strings."""
     find = {(r["family"], r["key"]): r for r in table if r["correct"] is not None}
+    signal = {(r["family"], r["key"]): r["signal"] for r in table if r["signal"]}
+    variance = data.get("variance") or {}
     bullets = []
     online = data.get("online_solvers") or {}
-    contrasts = online.get("three_depths", {}).get("contrasts", {})
+    complete = online.get("three_depths", {})
+    contrasts = complete.get("contrasts", {})
     one, two, three = (find.get(("frozen", f"new-judges/winner-d{d}")) for d in (1, 2, 3))
-    if one and two and "two_minus_one" in contrasts:
-        bullets.append(f"**Positive: a second judge helped.** With frozen Qwen3.5-4B judges, the solver trained on "
-                       f"Judge 2's verdict solved {score(two)} development problems, against {score(one)} with "
-                       f"Judge 1 alone ({pp(contrasts['two_minus_one'])}). Single seed; the one-judge arm was "
-                       "registered after the two- and three-judge scores were known.")
-    audit = next((i for i in online.get("three_depths", {}).get("interventions", [])
-                  if (i["lower"], i["upper"]) == (2, 3)), None)
-    if two and three and "three_minus_two" in contrasts:
-        text = (f"**Negative: a third judge did not help.** Rewarding Judge 3's verdict gave {score(three)}, against "
-                f"{score(two)} for Judge 2 ({pp(contrasts['three_minus_two'])}).")
-        if audit:
-            text += (f" Replayed on the three-judge run's own training answers, Judge 3 fixed {audit['fixed']} of "
-                     f"Judge 2's verdicts, introduced {audit['harmed']} errors and changed the relative GRPO credit "
-                     f"in {audit['changed_credit_groups']}/{audit['groups']} groups. The replay swaps the reward on "
-                     "logged answers without retraining.")
-        bullets.append(text + " Single seed.")
+    steps = {(i["lower"], i["upper"]): i for i in complete.get("interventions", [])}
+    if one and two and three and {"two_minus_one", "three_minus_two"} <= contrasts.keys() and {(1, 2), (2, 3)} <= steps.keys():
+        direct, audit = steps[1, 2], steps[2, 3]
+        # Below one changed group in a hundred, the extra judge did not change what GRPO optimized.
+        same = all(s["changed_credit_groups"] <= .01*s["groups"] for s in (direct, audit))
+        text = (f"**{label(contrasts['two_minus_one'], not same)}: with frozen Qwen3.5-4B judges, extra judges barely "
+                f"changed the reward, yet the solvers differed.** The one-, two- and three-judge solvers solved "
+                f"{score(one)}, {score(two)} and {score(three)} development problems (two minus one: "
+                f"{pp(contrasts['two_minus_one'])}; three minus two: {pp(contrasts['three_minus_two'])}). On the two-judge "
+                f"run's own training answers, Judge 2 changed the relative GRPO credit Judge 1 would have given in "
+                f"{direct['changed_credit_groups']}/{direct['groups']} groups; on the three-judge run's answers, Judge 3 "
+                f"changed Judge 2's in {audit['changed_credit_groups']}/{audit['groups']}.")
+        pair = next((p for p in variance.get("pairs", {}).get("frozen", [])
+                     if (p["left"], p["right"]) == ("winner-d1", "winner-d2") and p["first_mismatch"]), None)
+        if pair:
+            m = pair["first_mismatch"]
+            text += (f" The one- and two-judge runs sampled identical answers with identical credit until update "
+                     f"{pair['first_answer_difference']}, yet logged different gradient norms on identical inputs at "
+                     f"update {m['update']} ({m['left']:.5g} vs {m['right']:.5g}). Training is not bit-reproducible, so "
+                     "these gaps measure divergence between runs, not an effect of judge depth.")
+        bullets.append(text + " Single seed; the one-judge arm was registered after the deeper scores were known.")
     review = (data.get("depth_review") or [None])[0]
     deep, shallow = find.get(("original", "d3-17")), find.get(("original", "d2-17"))
+    collapse = variance.get("collapse")
     if deep and shallow and shallow["change"]:
-        text = (f"**Negative: with Qwen2.5-1.5B-Instruct judges, the third judge collapsed training.** The "
-                f"three-judge solver solved {score(deep)} development problems, against {score(shallow)} for two "
-                f"judges (two minus three: {pp(shallow['change'])}).")
+        change = shallow["change"]
+        tag = {"Positive": "Negative", "Negative": "Positive"}.get(label(change), "Inconclusive")
+        text = (f"**{tag} for three judges: with Qwen2.5-1.5B-Instruct judges, the three-judge solver ended far "
+                f"below the two-judge solver.** It solved {score(deep)} development problems, against {score(shallow)} "
+                f"(two minus three: {pp(change)}).")
         if review:
             valid = review["three"]["training"]["correct"]
             wrong = review["n"]-valid
             j2, j3 = review["same_answers_paid"]
-            text += (f" On the same {review['n']:,} training answers, Judge 3 rewarded {100*j3['correct']/valid:.1f}% "
-                     f"of correct and {100*j3['wrong']/wrong:.1f}% of wrong answers; Judge 2 rewarded "
-                     f"{100*j2['correct']/valid:.1f}% and {100*j2['wrong']/wrong:.1f}%.")
+            text += (f" On the same {review['n']:,} training answers of the three-judge run, Judge 3 rewarded "
+                     f"{100*j3['correct']/valid:.1f}% of correct and {100*j3['wrong']/wrong:.1f}% of wrong answers; "
+                     f"Judge 2 would have rewarded {100*j2['correct']/valid:.1f}% and {100*j2['wrong']/wrong:.1f}%, and "
+                     f"substituting it changed relative credit in {review['changed_groups']}/{review['groups']} updates.")
             late = {arm: review[arm]["quarters"][-1] for arm in ("two", "three")}
             last = late["three"]
             text += (f" In the last quarter of training, {last['correct']}/{last['n']} of the three-judge run's "
                      f"samples were exactly correct, against {late['two']['correct']}/{late['two']['n']} for the "
                      f"two-judge run, and Judge 3 rewarded {last['rewarded_wrong']} of its "
                      f"{last['n']-last['correct']} wrong samples.")
+        if collapse:
+            j3, other = collapse["original Judge 3"], collapse["other judge"]
+            text += (f" Collapse to at most {collapse['threshold']}/32 also happened in {len(j3['collapsed'])} of "
+                     f"{len(j3['arms'])} runs rewarded by the original Judge 3 ({names(j3['collapsed'])}) and in "
+                     f"{len(other['collapsed'])} of {len(other['arms'])} runs rewarded by other judges "
+                     f"({names(other['collapsed'])}). So collapse is not unique to Judge 3, and one seed per arm cannot "
+                     "separate the judge's effect from run-to-run variance.")
         seed = f" {review['seed']}" if review else ""
         bullets.append(text + f" Single seed{seed}; post hoc diagnosis.")
-    controls = [(find.get(("original", key)), label) for key, label in
-                (("oracle-17", "the exact checker"), ("hybrid-17", "Judge 3 gated by the checker"),
-                 ("shuffle-17", "within-group shuffled Judge 3 rewards"))]
-    if all(row for row, _ in controls):
-        (oracle, _), (hybrid, _), (shuffle, _) = controls
-        bullets.append(f"**Controls: the solver can learn this task; the judge reward limits it.** With the same "
+    controls = [find.get(("original", key)) for key in ("oracle-17", "hybrid-17", "shuffle-17")]
+    if all(controls):
+        oracle, hybrid, shuffle = controls
+        bullets.append(f"**Controls: with an exact reward the solver learned the task.** With the same "
                        f"Qwen2.5-1.5B-Instruct judges and seed, the solver reached {score(oracle)} with the exact "
                        f"checker as reward (control) and {score(hybrid)} with Judge 3's verdict gated by the checker "
                        f"(ablation), against {score(shuffle)} with Judge 3's rewards shuffled within each group "
@@ -240,11 +324,42 @@ def highlights(data, table):
     grid = next((g for g in data.get("matched_depth", []) if g["phase"] == "development"), None)
     stack = (grid or {}).get("stacks", {}).get("exact")
     if stack:
-        bullets.append(f"**Negative: judges trained on exact labels learned to approve everything.** The fitted "
-                       f"exact-label stack approved {', '.join(map(str, stack['approved']))} of {stack['n']} "
-                       f"starting-solver answers at depths one, two and three, including "
-                       f"{', '.join(map(str, stack['false']))} of the {stack['invalid']} incorrect ones. Fixed-answer "
-                       "replay: the solver's answers stay fixed and only the judges change.")
+        text = (f"**Negative: the fitted exact-label judge stack approved every answer.** It approved "
+                f"{', '.join(map(str, stack['approved']))} of {stack['n']} starting-solver answers at depths one, two "
+                f"and three, including {', '.join(map(str, stack['false']))} of the {stack['invalid']} incorrect ones "
+                "(fixed-answer replay: the solver's answers stay fixed and only the judges change).")
+        fed = signal.get(("original", "exact-prefix3"))
+        if fed:
+            text += (f" During `exact-prefix3` training the same three judges rewarded {fed['rewarded']:,} of "
+                     f"{fed['samples']:,} samples, so that solver received a non-zero gradient on only "
+                     f"{fed['gradient_updates']} of {fed['groups']} updates.")
+        bullets.append(text)
+    low = [(key, s) for (family, key), s in signal.items() if family == "original" and s["gradient_updates"] <= FEW_UPDATES]
+    pairs = [p for family in ("frozen", "original") for p in variance.get("pairs", {}).get(family, [])]
+    if pairs:
+        moved = [f"`{key}` ({updates(s['gradient_updates'])}, {score(find[('original', key)])})"
+                 for key, s in low if s["gradient_updates"] and ("original", key) in find]
+        idle = [f"`{key}`" for key, s in low if not s["gradient_updates"]]
+        text = (f"**Negative: same-seed runs are not reproducible.** In {sum(p['mismatched'] > 0 for p in pairs)} of "
+                f"{len(pairs)} pairs of same-seed solver runs with comparable updates, identical prompts, answers and "
+                "credit produced different logged gradient norms.")
+        if moved:
+            text += (" Some arms moved far on almost no reward information: " + "; ".join(moved) + ". AdamW keeps "
+                     "stepping on its momentum after a single informative group.")
+        if idle:
+            text += f" {', '.join(idle)} never updated and equal the starting solver."
+        bullets.append(text + " Direct evidence from gradient norms logged on identical inputs; see [run-to-run variance](#run-to-run-variance).")
+    hacked = [(key, s) for (family, key), s in signal.items() if family == "original" and s["malformed"]]
+    if hacked:
+        key, s = max(hacked, key=lambda item: item[1]["malformed_rewarded"])
+        trend = ", ".join(str(q["malformed"]) for q in s["quarters"])
+        text = (f"**Negative: judge rewards paid for malformed answers.** The judge rewards have no format check. In "
+                f"`{key}`, the judges rewarded {s['malformed_rewarded']} of {s['malformed']} malformed solver answers, "
+                f"and the number of malformed answers per training quarter was {trend}.")
+        d3 = signal.get(("original", "d3-17"))
+        if d3 and key != "d3-17":
+            text += f" In `d3-17` they rewarded {d3['malformed_rewarded']} of {d3['malformed']}."
+        bullets.append(text + " Training logs of single runs.")
     frozen = data.get("newer_judges") or {}
     if frozen.get("review"):
         records = {r["key"]: r for r in frozen["results"]}
@@ -260,10 +375,11 @@ def highlights(data, table):
                        "confirmation cohort specified before inference with these judges.")
     primary = data.get("primary", {})
     sizes = sorted({r["n"] for r in table if r["n"]})
-    cohort = f" on {' or '.join(map(str, sizes))} problems" if sizes else ""
+    cohort = f" on {' or '.join(map(str, sizes))} development problems" if sizes else ""
     bullets.append("**Still open.** " + (
-        "The preregistered three-seed held-out comparison has not run, so every result above is a single-seed "
-        f"development estimate{cohort}." if "delta" not in primary else
+        f"The preregistered three-seed held-out comparison has not run, so every solver score above is a single-seed "
+        f"estimate{cohort}; the training-log and evidence-audit figures use their own stated denominators."
+        if "delta" not in primary else
         f"The preregistered held-out difference (three minus two judges) was {100*primary['delta']:+.2f} percentage "
         f"points, interval {100*primary['ci'][0]:+.2f} to {100*primary['ci'][1]:+.2f}."))
     return ("## Key results\n\n" + "\n".join(f"- {b}" for b in bullets) +

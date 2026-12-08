@@ -321,6 +321,13 @@
           0
         ]
       }
+    },
+    "gradients": {
+      "first_answer_difference": 3,
+      "first_credit_difference": null,
+      "compared": 1,
+      "mismatched": 0,
+      "first_mismatch": null
     }
   },
   "prompt_order_sha256": {

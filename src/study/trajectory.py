@@ -4,18 +4,22 @@ from .records import terminal
 from .tables import markdown
 
 
-def training_quarters(rollouts):
-    """Partition complete four-sample updates in order and cross-tabulate rewards against exact labels."""
+def update_windows(rollouts):
+    """Split complete four-sample updates into four consecutive quarters: yields (first update, last update, rows)."""
     updates = len(rollouts) // 4
-    windows = []
     for quarter in range(4):
         begin, end = (updates * quarter) // 4, (updates * (quarter + 1)) // 4
-        samples = rollouts[4 * begin:4 * end]
-        if not samples:
-            continue
+        if end > begin:
+            yield begin+1, end, rollouts[4 * begin:4 * end]
+
+
+def training_quarters(rollouts):
+    """Partition complete four-sample updates in order and cross-tabulate rewards against exact labels."""
+    windows = []
+    for begin, end, samples in update_windows(rollouts):
         right = [row for row in samples if row["label"]]
         wrong = [row for row in samples if not row["label"]]
-        windows.append(dict(first_update=begin+1, last_update=end, n=len(samples), correct=len(right),
+        windows.append(dict(first_update=begin, last_update=end, n=len(samples), correct=len(right),
                             rewarded_correct=sum(row["reward"] for row in right),
                             rewarded_wrong=sum(row["reward"] for row in wrong),
                             j2_rewarded_correct=sum(terminal(row["reports"][1], 2) for row in right),

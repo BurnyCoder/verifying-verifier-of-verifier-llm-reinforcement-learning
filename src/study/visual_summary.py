@@ -67,8 +67,8 @@ def architecture(path):
         "#f1ecf7", ROLE_COLORS["Ablation"], 10)
     box(ax, 3.3, 2.0, 9.0, 2.05, "GRPO update (TRL GRPOTrainer)",
         "4 sampled traces per problem; credit A = (r − mean) / (sd + 0.0001)\n"
-        "clipped ratio ε = 0.2, no KL term (β = 0); only the LoRA weights change\n"
-        "identical rewards in a group give zero credit", PAPER)
+        "one pass per batch, so the ε = 0.2 clip never binds; no KL term (β = 0)\n"
+        "identical rewards in a group give zero credit; only the LoRA weights change", PAPER)
     box(ax, .2, .15, 18.65, 1.45, "Exact integer checker",
         "executes every numbered step and labels every solver and judge field  ·  scores every evaluation  ·  "
         "is the reward only in the oracle and hybrid arms", "#eef6ec", green)
@@ -119,14 +119,19 @@ def takeaways(table, data):
                       ("three_minus_two", "Qwen3.5-4B judges · 3 minus 2 judges")):
         if key in contrasts:
             c = contrasts[key]
-            lines.append(f"{text}: {100*c['delta']:+.1f} pp, 95% CI [{100*c['interval'][0]:+.1f}, "
+            lines.append(f"{text}: {100*c['delta']:+.2f} pp, 95% CI [{100*c['interval'][0]:+.1f}, "
                          f"{100*c['interval'][1]:+.1f}]")
     two = pick(table, "original", ("d2-17",))
     if two and two[0]["change"]:
         # The table stores two minus three; negating the shared bootstrap draws gives three minus two.
         c = two[0]["change"]
-        lines.append(f"Qwen2.5-1.5B judges · 3 minus 2 judges: {-100*c['delta']:+.1f} pp, 95% CI "
+        lines.append(f"Qwen2.5-1.5B judges · 3 minus 2 judges: {-100*c['delta']:+.2f} pp, 95% CI "
                      f"[{-100*c['interval'][1]:+.1f}, {-100*c['interval'][0]:+.1f}]")
+    pairs = [p for family in (data.get("variance") or {}).get("pairs", {}).values() for p in family]
+    if pairs:
+        # run_variance.collect_variance: same-seed runs compared on updates whose inputs were still identical.
+        lines.append(f"Same-seed runs drift: {sum(p['mismatched'] > 0 for p in pairs)} of {len(pairs)} pairs logged "
+                     "different gradients on identical inputs, so single-run gaps are not reward effects")
     return lines
 
 
@@ -141,12 +146,12 @@ def twitter_card(table, data, path):
     fig.text(.04, .93, "Does a third LLM judge improve GRPO rewards?", fontsize=30, weight="bold", color=INK)
     fig.text(.04, .875, "Verifying a verifier of a verifier: a solver learns from the verdict of 1, 2 or 3 recursive "
              "LLM judges, and an exact checker grades everything.", fontsize=15, color="#355")
-    axes = [fig.add_axes(rect) for rect in ((.05, .3, .36, .5), (.47, .3, .5, .5))]
+    axes = [fig.add_axes(rect) for rect in ((.05, .34, .36, .46), (.47, .34, .5, .46))]
     for ax, family in zip(axes, ("frozen", "original"), strict=True):
         score_bars(ax, pick(table, family, HEADLINE[family]), FAMILIES[family], 12)
-    role_legend(fig, .205, 13)
+    role_legend(fig, .245, 13)
     for i, line in enumerate(takeaways(table, data)):
-        fig.text(.05, .16-.04*i, "•  "+line, fontsize=14.5, color=INK)
+        fig.text(.05, .195-.035*i, "•  "+line, fontsize=14.5, color=INK)
     fig.text(.05, .045, cohort(table) + " · error bars: Wilson 95% · differences: paired bootstrap 95% CI",
              fontsize=11.5, color="#556")
     fig.text(.05, .015, GITHUB.removeprefix("https://"), fontsize=11.5, color="#556")
@@ -215,9 +220,11 @@ def poster(table, data, path, architecture_png):
                    "Qwen2.5-1.5B-Instruct (original study) or frozen Qwen3.5-4B (newer study). Task: two-step "
                    "addition and subtraction, (a ± b) ± c; a solution counts only when every intermediate value is "
                    "correct. " + cohort(table) + ".", 56)
-              + "\n\n" + fill("GRPO in TRL: four samples per problem, group-scaled advantages, clipped ratio 0.2, no "
-                              "KL term. Every arm uses the same seed, initial adapter, prompt order and update budget; "
-                              "only the reward rule changes. Baselines: one or two judges and three independent votes. "
+              + "\n\n" + fill("GRPO in TRL: four samples per problem, group-scaled advantages, one optimization pass "
+                              "per batch (the 0.2 clip never binds), no KL term. Every arm uses the same seed, prompt order "
+                              "and update budget, and all but alt-exact-solver (which continues exact-prefix3) start from "
+                              "the same adapter; only the reward rule changes. Baselines: one or two judges and three "
+                              "independent votes. "
                               "Controls: no training, exact reward, shuffled reward. Ablations: checker-gated reward "
                               "and pre-trained judge stacks.", 56), 18)
         score_bars(fig.add_axes((.38, .63, .26, .22)), pick(table, "frozen", HEADLINE["frozen"]),

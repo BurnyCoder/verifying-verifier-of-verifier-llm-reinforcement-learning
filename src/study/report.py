@@ -16,7 +16,7 @@ from .learning_review import check_release, review_text
 from .inventory import GUIDE, HEADERS, grouped, inventory, inventory_markdown
 from .frozen_report import collect_frozen, confirmation_headline, confirmation_review_text, depth_rows as frozen_rows, experiment_pages, frozen_text, interpretation, plot_scores
 from .matched_tables import accuracy_grid, grid_markdown
-from . import online_report, overview, visual_summary
+from . import online_report, overview, run_variance, visual_summary
 from .overview import replace_region, wilson
 from .records import named_values
 from .storage import ORIGINAL_RESULTS, ROOT, atomic, read_json, rows, write_json
@@ -47,7 +47,11 @@ def collapsed(summary, body):
 
 GLANCE_NOTE = ("These are descriptive, post hoc comparisons on one training seed, each arm answering the same development "
                "problems as its family's three-judge solver. Intervals resample problems within that seed and are not "
-               "corrected for the number of comparisons; the two judge families are not compared with each other. "
+               "corrected for the number of comparisons. The exact McNemar test (two-sided binomial on the discordant "
+               "problems, as in [statsmodels](https://www.statsmodels.org/stable/generated/statsmodels.stats.contingency_tables.mcnemar.html)) "
+               "is shown with the Holm (1979) step-down adjustment within each judge family in parentheses; like the "
+               "intervals, it conditions on the two trained checkpoints. The two judge families are not compared with "
+               "each other, and the role labels were assigned after the runs. "
                f"Pending rows have no finished development evaluation. [Preregistered primary comparison]"
                f"({GITHUB}/blob/main/reports/preregistration.md) · [Run matrix]({GITHUB}/blob/main/reports/planned-runs.md)")
 
@@ -188,11 +192,13 @@ def collect():
                 archive.append(dict(name=name, correct=sum(r["correct"] for r in sample), n=len(sample)))
     contrasts = dict(primary=paired_primary(outcomes), flat=paired_comparison(outcomes,"flat"))
     fit = online_report.fit_results(ORIGINAL_RESULTS/"solver-fit")
+    glance = overview.glance_rows(overview.solver_scores(source, ORIGINAL_RESULTS),
+                                  overview.solver_signals(source, ORIGINAL_RESULTS))
     return dict(runs=runs, inventory=inventory(ORIGINAL_RESULTS,profile,runs,contrasts),
                 online_solvers=online_report.collect_online(ORIGINAL_RESULTS/"new-judges"),
                 solver_fit=fit, solver_fit_assessment=online_report.fit_assessment(fit),
                 newer_judges=collect_frozen(ORIGINAL_RESULTS/"new-judges"), matched_depth=accuracy_grid(source,profile),
-                glance=overview.glance_rows(overview.solver_scores(source, ORIGINAL_RESULTS)),
+                glance=glance, variance=run_variance.collect_variance(source, ORIGINAL_RESULTS, manifest, glance),
                 **contrasts, planned=registered,
                 learnability=learning, profile=profile, original_development=archive,
                 budget=read_json(source/"budget.json"), sealed=(source/"seal.json").is_file(),
@@ -308,12 +314,13 @@ def figures(data):
 
 
 def paper(data, date):
+    import re
     from pathlib import Path
     from xml.sax.saxutils import escape
     from matplotlib import get_data_path
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
@@ -349,34 +356,81 @@ def paper(data, date):
         before=Spacer(1,2*mm)
         before.keepWithNext=True
         story.extend([before,t,Spacer(1,2*mm)])
+    if "StudyMono" not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont("StudyMono",str(fonts/"DejaVuSansMono.ttf")))
+    cell = ParagraphStyle("Cell", parent=styles["BodyText"], fontSize=6.3, leading=7.6, spaceBefore=0, spaceAfter=0)
+    def inline(md):
+        """README inline Markdown to ReportLab markup; repository-relative links become GitHub URLs, page anchors text."""
+        text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", escape(md))
+        text = re.sub(r"`([^`]+)`", r"<font face='StudyMono'>\1</font>", text)
+        text = re.sub(r"\[([^\]]+)\]\(#[^)]*\)", r"\1", text)
+        return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: "<link color='#17665b' href='"+
+                      (m[2] if m[2].startswith("http") else f"{GITHUB}/blob/main/{m[2]}")+f"'>{m[1]}</link>", text)
+    def rich(md):
+        """Render a generated README section (headings, pipe tables, bullets, paragraphs) without retyping it."""
+        for block in md.strip().split("\n\n"):
+            lines = block.strip().splitlines()
+            if lines and lines[0].startswith("#"):
+                line(inline(lines[0].lstrip("# ")), "Heading2" if lines[0].startswith("## ") else "Heading3")
+                lines = lines[1:]
+            if not lines:
+                continue
+            if lines[0].startswith("|"):
+                texts = [[c.strip() for c in row.strip().strip("|").split("|")] for row in lines if not set(row) <= set("|-: ")]
+                # Each column gets at least its widest word plus cell padding; leftover width follows the text length.
+                plain = [[re.sub(r"[`*]|\[|\]\([^)]*\)", "", c) for c in column] for column in zip(*texts)]
+                floor = [max(pdfmetrics.stringWidth(w, "StudySans-Bold", cell.fontSize) for c in column for w in c.split() or ["-"])
+                         + 6 for column in plain]
+                floor = [min(f, 24*mm) for f in floor]
+                weight = [sum(map(len, column)) for column in plain]
+                spare, shrink = max(0, 170*mm - sum(floor)), min(1, 170*mm/sum(floor))
+                body = [[Paragraph(inline(c), cell) for c in row] for row in texts]
+                grid = Table(body, colWidths=[shrink*f + spare*w/sum(weight) for f, w in zip(floor, weight)],
+                             repeatRows=1, hAlign="LEFT")
+                grid.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#dceeea")),
+                                          ("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#f5f7f6")]),
+                                          ("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),3),
+                                          ("RIGHTPADDING",(0,0),(-1,-1),3)]))
+                story.extend([Spacer(1,2*mm),grid,Spacer(1,2*mm)])
+            elif lines[0].startswith("- "):
+                for item in lines:
+                    line("• "+inline(item[2:]))
+            else:
+                line(inline(" ".join(lines)))
+    findings = overview.highlights(data, data["glance"]).split("\n\nRole-labelled scores")[0]
     line("Does a third LLM judge improve GRPO rewards?", "Title")
-    line("Libor “Burny” Burian · "+date, "Heading3")
+    line("Libor “Burny” Burian · Hypercurious Lab · burian.lib@gmail.com · "+date, "Heading3")
     line("Abstract","Heading2")
     line("A solver submits an integer calculation trace. Three successive language-model calls grade the trace, audit the first judgment and audit the second judgment. An independent integer checker can evaluate every field. We test the incremental effect of the third review on online GRPO and its ability to detect an evidence-only error in another judge's report. The registered primary comparison currently has status <b>"+data["primary"]["status"]+"</b>.")
+    leads = re.findall(r"^- \*\*(.+?)\*\*", findings, re.M)
+    if leads:
+        line("Findings so far, all on single training runs and 32 development problems unless stated: "+inline(" ".join(leads)))
     frozen_lead=confirmation_headline(data['newer_judges'])
     if frozen_lead:
         line(escape(frozen_lead))
-    if data["online_solvers"].get("comparison"):
-        line(escape(online_report.conclusion(data["online_solvers"])))
+    if leads:
+        rich(findings)
     line("Motivation and related work","Heading2")
-    line("Wen et al. studied third-order pairwise critique and reward-model-guided best-of-N selection [1]. DeepSeekMath-V2 used a learned meta-verifier to review identified proof defects [2]. Our intervention uses the terminal solution verdict as an online policy reward and tests the review itself through an exact counterfactual. Comparing a chain with three independent votes measures the contribution of reviewing previous claims at a comparable generation budget.")
+    line("Wen et al. compared critiquing responses with critiquing pairs of critiques, up to third order, in human–human and human–AI experiments, and in AI–AI experiments where the critiques trained reward models for best-of-N selection; they report that current models show limited recursive self-critique ability [1]. DeepSeekMath-V2 trains a proof verifier, checks the defects it reports with a meta-verifier, and uses the verifier's scores as the proof generator's reward [2]. Here the terminal verdict of a fixed chain of judges is the online GRPO reward of an arithmetic solver, and an exact checker labels every judge field, so each review can be tested against ground truth. Comparing the chain with three independent votes measures the contribution of reviewing previous claims at a comparable generation budget.")
     from reportlab.lib.utils import ImageReader
     # Keep the drawn aspect ratio; the figure is regenerated by visual_summary.architecture().
     w,h=ImageReader(str(DOCS/"assets/architecture.png")).getSize()
     story.append(Image(str(DOCS/"assets/architecture.png"), width=164*mm, height=164*mm*h/w))
+    line("<i>Figure 1. Training loop. The solver samples four traces per problem; up to three frozen judges grade the trace and audit earlier reports; the arm's reward rule turns their verdicts (or the exact checker's label) into a binary reward; TRL's GRPO update changes only the solver's LoRA adapter. The exact checker scores every evaluation.</i>")
     line("Methods","Heading2")
     line("The Reasoning Gym-derived sampler produces signed-integer expression trees [3]. Each operation has a numbered result. A report names the first erroneous step and its correction, following the first-error formulation used by ProcessBench [4]. An audit identifies the first erroneous field in the previous report, its replacement, and the final verdict on the original solution. A correct final value with a wrong intermediate step fails the complete-trace metric.")
-    line("Policies share the pinned Qwen2.5-1.5B-Instruct backbone and use separate NF4/LoRA role configurations. GRPO uses four samples per prompt, group-scaled rewards, a clipped ratio, and a zero KL coefficient [5]. Solver-only, judge-only and alternating stages isolate which component learns. The control arms use depth one, depth two, a three-vote panel, exact outcomes, exact-gated learned rewards, and within-group shuffled rewards.")
+    line("Policies share the pinned Qwen2.5-1.5B-Instruct backbone and use separate NF4/LoRA role configurations. GRPO uses four samples per prompt, group-normalized advantages and a zero KL coefficient [5]. Solver-only, judge-only and alternating stages isolate which component learns. The control arms use depth one, depth two, a three-vote panel, exact outcomes, exact-gated learned rewards, and within-group shuffled rewards. The method, baseline, control and ablation labels in the tables were assigned after the runs; the protocol registered the arms but not these roles.")
     story.append(PageBreak())
     line("Experimental design","Heading1")
     line("Executable evidence","Heading2")
     line("Judge 1 emits the solution bit, first faulty step and replacement integer. A correct trace uses step zero and repeats the root value. Missing or malformed input uses (0, -1, 0). Judges 2 and 3 first emit the preceding report's soundness, the one-based index of its first false field and the correct replacement. They then emit the corrected three-field solution record. Endorsing a sound rejection therefore earns the solver zero.")
     line("In the evidence-pair intervention, both Judge 2 reports have the same verdicts on Judge 1 and the solver. Their numerical supporting values differ. Judge 3 must endorse the sound report and reject the altered report with its exact field and replacement, while retaining the correct solution verdict in both. Masking the evidence makes the twin inputs identical. Whole-pair credit therefore also tests whether the visible evidence affects the decision.")
     line("Online training and supervision","Heading2")
-    line("The policy samples four completions at temperature 0.8, with a ceiling of 48 new tokens each. For reward r in group g, TRL assigns advantage (r − mean(g)) / (sd(g) + 0.0001). A group with identical rewards supplies zero centered reward signal. The policy uses a clip width of 0.2 and constant learning rate 0.00003. The quantized backbone stays frozen. The active role updates rank-16 LoRA adapters with alpha 32 on the query, key, value and output projections. This configuration fits the local accelerator and fixes trainable capacity across reward comparisons. [5, 7–9]")
+    line("The policy samples four completions at temperature 0.8, with a ceiling of 48 new tokens each. For reward r in group g, TRL assigns advantage (r − mean(g)) / (sd(g) + 0.0001). A group with identical rewards supplies zero centered reward signal. Each batch is optimized once (num_iterations = 1), so TRL's importance ratio is identically one and the configured clip width of 0.2 never binds: every update is a group-normalized policy gradient. Token losses are averaged within each completion (loss_type = \"grpo\"), which is not TRL's default and which TRL and Liu et al. [10] note is biased by completion length. AdamW uses a constant learning rate of 0.00003, and Trainer rescales gradients to a global norm of at most 1.0. The quantized backbone stays frozen. The active role updates rank-16 LoRA adapters with alpha 32 on the query, key, value and output projections. This configuration fits the local accelerator and fixes trainable capacity across reward comparisons. [5, 7–9]")
     line("The exact judge route awards one only for an entire matching report. In the top-down route, a frozen higher judge's soundness bit rewards the lower judge. Both routes use the same examples and update budgets for each matched role. One in four judge-corpus entries uses a natural train-split trace and preceding reports. The remaining entries use constructed traces and controlled predecessor errors. Alternating blocks refresh their route's inputs from its preceding solver and freeze each reward provider during policy updates.")
     line("Evaluation and compute","Heading2")
-    line("Every variant shares its problem's canonical expression hash. The in-distribution population uses two to four operations and reserves trees with two internal root children. Longer test expressions have five to seven operations. A separate evidence-transfer mutation reverses nonzero sign and increases absolute magnitude, with zero mapped to minus three. Solver and evidence-pair evaluations decode greedily. Natural-review replays and flat ballots sample judgments. Comparisons use identical solver-trace IDs, and the final seal verifies the order of the problems and preceding reports seen during training.")
+    line("Every variant shares its problem's canonical expression hash. The originally registered population used two to four operations and reserved trees with two internal root children; the amendment below replaced it for every arm. Longer test expressions have five to seven operations. A separate evidence-transfer mutation reverses nonzero sign and increases absolute magnitude, with zero mapped to minus three. Solver and evidence-pair evaluations decode greedily. Natural-review replays and flat ballots sample judgments. Evaluation, in-process Qwen2.5 judge calls and flat votes inherit the repetition penalty of 1.1 from the pinned model's generation configuration, while TRL samples training rollouts with a penalty of 1.0, so the evaluated decoder differs from the trained sampler in the same way for every arm.")
+    line("The 32 development problems are the first 32 problems of the learnability confirmation partition. The confirmation gate that accepted the amended population measured the starting solver on the first 48 problems of that partition, and the judge audit used its first 16, so development scores are not independent of those selection steps. The held-out test problems were never read. Comparisons use identical solver-trace IDs, and the final seal verifies the order of the problems and preceding reports seen during training.")
     if data["budget"]:
         b=data["budget"]
         line(f"The disposable pilot measured {b['seconds_per_update']:.2f} seconds per update. The budget rule selected {b['updates']} updates per block. The wall-clock estimate excludes checkpoint loading. Every registered arm uses this update count.")
@@ -391,6 +445,8 @@ def paper(data, date):
             table(["Original development","Correct complete trace","Problems"],
                   [[r["name"],r["correct"],r["n"]] for r in data["original_development"]])
     line("Results and interpretation","Heading1")
+    rich("## Results at a glance\n\n"+overview.glance_markdown(data["glance"])+"\n\n"+GLANCE_NOTE)
+    rich(run_variance.variance_text(data["variance"], data["glance"]))
     for grid in reversed(data["matched_depth"]):
         split = "Development" if grid["phase"]=="development" else "Held-out"
         line(f"{split} accuracy by actual judge depth","Heading2")
@@ -441,7 +497,7 @@ def paper(data, date):
              "No candidate qualified under the frozen-model selection rule.")
         if learning["learning"]:
             gain=learning["learning"]["over_base"]
-            line(f"Exact-reward training changed held-out development accuracy by {100*gain['delta']:+.2f} percentage points relative to the starting solver. The paired 95% interval was [{100*gain['interval'][0]:+.2f}, {100*gain['interval'][1]:+.2f}] points. The full shuffled control is in the learnability report.")
+            line(f"Exact-reward training changed accuracy on fresh validation problems by {100*gain['delta']:+.2f} percentage points relative to the starting solver. The paired 95% interval was [{100*gain['interval'][0]:+.2f}, {100*gain['interval'][1]:+.2f}] points. The full shuffled control is in the learnability report.")
             if "by_parse" in learning["learning"]:
                 groups = learning["learning"]["by_parse"]["base"]["groups"]
                 table(["Formatting on the same problem","Problems","Gains","Losses"],
@@ -522,7 +578,7 @@ def paper(data, date):
             line(caption,"Heading3")
             story.append(Image(str(asset),width=width,height=width*h/w))
     line("Discussion, limitations and conclusion","Heading2")
-    line("Only a paired comparison on sealed arithmetic problems can establish the registered solver effect. A higher training reward can coexist with lower exact accuracy [6]. The same underlying model supplies all three reviewers, so their errors may be correlated. Compact evidence records make audits decidable but leave unrestricted prose and other model families outside the tested population. Interval estimates condition on the trained checkpoints. Seed-specific estimates describe variation across the registered runs.")
+    line("Only a paired comparison on sealed arithmetic problems can establish the registered solver effect. A higher training reward can coexist with lower exact accuracy [6]. The same underlying model supplies all three reviewers, so their errors may be correlated. Compact evidence records make audits decidable, but unrestricted prose and judges outside the Qwen family were not tested. Problem-bootstrap intervals and McNemar tests condition on the trained checkpoints. Every development arm has one training run, and same-seed runs that received identical inputs logged different gradients, so a difference between two single runs can reflect run-to-run variance rather than the reward rule. Judge rewards contain no format check and paid for malformed answers in several runs. The development cohort overlaps the population-selection gate, and the evaluated decoder uses a repetition penalty that training rollouts did not.")
     story.append(PageBreak())
     line("Run inventory","Heading1")
     line(GUIDE)
@@ -571,7 +627,6 @@ def paper(data, date):
         for finding in interpretation(data["newer_judges"]):
             line(escape(finding))
     line(f"Model sizes, pinned weights, inclusion rules and the separate follow-up protocol are available in the <link href='{GITHUB}/blob/main/reports/newer-frozen-judges.md'>newer frozen judge protocol</link>. The calibrated final assessment includes paired depth and flat-vote contrasts, signed-difficulty, layout and length transfer, natural verdict changes and visible/masked evidence interventions.")
-    from reportlab.lib.styles import ParagraphStyle
     small = ParagraphStyle("InventoryCell", parent=styles["BodyText"], fontSize=7.6, leading=9.6, spaceBefore=0, spaceAfter=0)
     for group, records in grouped(data["inventory"]):
         line(group, "Heading2")
@@ -591,10 +646,11 @@ def paper(data, date):
                       ("[6] Huang et al. From Accuracy to Robustness","https://arxiv.org/abs/2505.22203"),
                       ("[7] Qwen2.5-1.5B-Instruct, immutable checkpoint","https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct/tree/989aa7980e4cf806f80c7fef2b1adb7bc71aa306"),
                       ("[8] Hugging Face TRL, GRPO trainer","https://huggingface.co/docs/trl/grpo_trainer"),
-                      ("[9] Hugging Face PEFT, quantization and adapter training","https://huggingface.co/docs/peft/developer_guides/quantization")]:
+                      ("[9] Hugging Face PEFT, quantization and adapter training","https://huggingface.co/docs/peft/developer_guides/quantization"),
+                      ("[10] Liu et al. Understanding R1-Zero-Like Training: A Critical Perspective (Dr. GRPO)","https://arxiv.org/abs/2503.20783")]:
         line(f"<link color='#17665b' href='{url}'>{title}</link>")
     line("AI statement","Heading3")
-    line("Codex wrote this codebase and paper. A human provided the exact specification that Codex executed. Human cleanup and rewriting are in progress.")
+    line("AI coding agents (Codex and Claude Code) wrote this codebase and paper; Claude Code also carried out the independent audit of 2026-12-08. A human provided the exact specification that the agents executed. Human cleanup and rewriting are in progress.")
     def footer(canvas, doc):
         canvas.setFont("StudySans",8)
         canvas.drawRightString(191*mm,12*mm,str(doc.page))
@@ -662,7 +718,7 @@ def build():
     if learning["learning"]:
         change=learning["learning"]["over_base"]
         summary += (f"\n\n**Solver learning.** Exact-reward training changed complete-trace accuracy on {change['n']} fresh "
-                    f"problems by {100*change['delta']:+.1f} percentage points relative to the starting solver "
+                    f"problems by {100*change['delta']:+.2f} percentage points relative to the starting solver "
                     f"(paired 95% interval {100*change['interval'][0]:+.1f} to {100*change['interval'][1]:+.1f}). "
                     "[Shuffled control and arithmetic corrections](reports/learnability.md).")
     if data["original_development"]:
@@ -735,9 +791,14 @@ def build():
     completed_dev = {r["name"] for r in data["runs"] if r["completed_development"]}
     completed_final = {r["name"] for r in data["runs"] if r["completed_final"]}
     schedule = matrix(profile)
+    # Each label must match a line of the hand-written README to-do list; the rule ticks or unticks it from result files.
     milestones = [
-        ("Complete the frozen-judge solver comparison.", all(r.name in completed_dev for r in schedule if r.name.rsplit("-",1)[-1].isdigit())),
-        ("Evaluate Judge 3 on natural reviews and paired evidence changes.", {"base","exact-j3","alt-exact-j3","alt-top-j3"} <= completed_final),
+        ("Train the seed-17 solvers with Qwen2.5-1.5B-Instruct judges and controls on the development problems.",
+         all(r.name in completed_dev for r in schedule if r.seed == 17 and r.name.rsplit("-",1)[-1].isdigit())),
+        ("Train and compare the one-, two- and three-judge solvers with frozen Qwen3.5-4B judges on the development problems.",
+         bool(data["online_solvers"].get("three_depths"))),
+        ("Evaluate Judge 3 on natural reviews and paired evidence changes on the development problems.",
+         {"base","exact-j3","alt-exact-j3","alt-top-j3"} <= completed_dev),
         ("Compare exact and top-down judge supervision and alternating training.", all(r.name in completed_dev for r in schedule if not r.name.rsplit("-",1)[-1].isdigit())),
         ("Resume the paused top-down two-judge solver (`top-depth2`) from its saved checkpoint.", "top-depth2" in completed_dev),
         ("Train the three-judge, two-judge and flat solvers with seeds 29 and 43.",
@@ -754,7 +815,8 @@ def build():
     # README order: one role-labelled table, concrete outputs, then every detailed section with its heading unchanged.
     glance = ("## Results at a glance\n\n"+overview.glance_markdown(data["glance"])+"\n\n"+GLANCE_NOTE+"\n\n"+
               side_by_side(("online-solvers.png","Exact solver accuracy with frozen Qwen3.5-4B judges and the fraction of groups with mixed rewards"),
-                           ("outcomes.png","Development solver accuracy for every arm, coloured by role")))
+                           ("outcomes.png","Development solver accuracy for every arm, coloured by role"))+
+              run_variance.variance_text(data["variance"], data["glance"]))
     concrete = ("## Concrete inputs and outputs\n\n"+solver_examples+
                 image("examples.png","Every run's output on one common development problem, against the exact steps")+concrete_links(data))
     study_results = ("## Study results\n\n"+image("learnability.png","Learning validation for the exact-reward and shuffled controls")+
@@ -812,7 +874,11 @@ def build():
     methods_table=markdown(["Run","Role","Reward","Seed","Problem source","Dev. parsed","Dev. exact","Held-out exact"],methods)
     atomic(experiments/"experiments.md","# Experiment index\n\n"+online_full+ledger_links+"\n\nThe original and calibrated training comparisons use grouped reinforcement learning with one active LoRA adapter on Qwen2.5-1.5B-Instruct. The solver predicts values in signed-integer expression trees. Judges predict evidence records about earlier outputs. A parsed output supplies the required number of integers. An exact output also gets every field right. The hardware trials state the backbone and storage precision for each disposable update.\n\n"+methods_table+"\n\n[Update counts and sample sizes](../summary.md) · [Objectives and curricula](../planned-runs.md) · [Analysis protocol](../preregistration.md)\n\n"+references+"\n")
     link_to_findings = "[Frozen judge comparisons and independent confirmation](new-judges/learnings.md).\n\n" if findings else ""
-    atomic(experiments/"learnings.md","# Experimental learnings\n\n"+online_full+link_to_findings+("\n".join(notes) or "No experimental observations yet.")+"\n")
+    audit = REPORTS/"reviews/independent-audit-2026-12-08.md"
+    variance = run_variance.variance_text(data["variance"], data["glance"]) + (
+        "What the 8 December 2026 audit changed, and why: [independent audit](../reviews/independent-audit-2026-12-08.md).\n\n"
+        if audit.is_file() else "")
+    atomic(experiments/"learnings.md","# Experimental learnings\n\n"+online_full+link_to_findings+variance+("\n".join(notes) or "No experimental observations yet.")+"\n")
     core=[r for r in data["runs"] if r["name"]!="base" and not r["diagnostic"] and not r["supplemental"]]
     complete=sum(r["completed_final"] for r in core)
     trained=sum(r["updates"] is not None for r in core)
@@ -838,6 +904,10 @@ def build():
             recipe = read_json(root/r["name"]/"recipe.json", {})
             if r["name"]!="base" and r["updates"] is None and recipe and operations.get("campaign")!="deferred":
                 activity.append(f"{r['name']} has scored {r['groups']} complete rollout groups against its target of {recipe['updates']}. The live dashboard reads incoming observations between releases.")
-    atomic(REPORTS/"progress.md",f"# Progress · {date}\n\n{trained} of {data['planned']} registered training blocks have completed. {complete} have completed final evaluation. {status}\n\n"+"\n\n".join(activity)+"\n\nThe first single-seed solver has a 14-hour target. The matrix has a one-week training target. Monitoring cadence and milestone order are in the [plan](plan.md). The [experiment index](experiments/experiments.md) contains available development observations.\n")
+    if (REPORTS/"reviews/independent-audit-2026-12-08.md").is_file():
+        activity.append("The independent audit of 8 December 2026 found that same-seed runs are not bit-reproducible, "
+                        "so single-run differences are not reward effects, and corrected the claims that relied on them. "
+                        "[Independent audit](reviews/independent-audit-2026-12-08.md) · [Run-to-run variance](experiments/learnings.md)")
+    atomic(REPORTS/"progress.md",f"# Progress · {date}\n\n{trained} of {data['planned']} registered training blocks have completed. {complete} have completed final evaluation. {status}\n\n"+"\n\n".join(activity)+"\n\nTime targets, monitoring cadence and milestone order are in the [plan](plan.md). The [experiment index](experiments/experiments.md) contains available development observations.\n")
     paper(data,date)
     return data

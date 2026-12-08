@@ -245063,6 +245063,13 @@
               0
             ]
           }
+        },
+        "gradients": {
+          "first_answer_difference": 3,
+          "first_credit_difference": null,
+          "compared": 1,
+          "mismatched": 0,
+          "first_mismatch": null
         }
       },
       "prompt_order_sha256": {
@@ -245500,7 +245507,18 @@
             ]
           },
           "same_answers": 141,
-          "different_credits": 18
+          "different_credits": 18,
+          "gradients": {
+            "first_answer_difference": 8,
+            "first_credit_difference": null,
+            "compared": 3,
+            "mismatched": 2,
+            "first_mismatch": {
+              "update": 3,
+              "left": 19.375,
+              "right": 18.625
+            }
+          }
         },
         "new-judges/winner-d3": {
           "first_answer_difference": 3,
@@ -245537,7 +245555,14 @@
             ]
           },
           "same_answers": 125,
-          "different_credits": 23
+          "different_credits": 23,
+          "gradients": {
+            "first_answer_difference": 3,
+            "first_credit_difference": null,
+            "compared": 1,
+            "mismatched": 0,
+            "first_mismatch": null
+          }
         }
       }
     }
@@ -245861,7 +245886,7 @@
       }
     }
   ],
-  "solver_fit_assessment": "Against the original NF4 solver, Qwen2.5-1.5B-Instruct at BF16 gained 0 and lost 1 exact answers on the same 16 starting prompts. The descriptive paired difference was -6.2 percentage points (95% resampling interval -18.8 to +0.0). Against the original NF4 solver, Qwen3.5-2B-Base at NF4 gained 4 and lost 2 exact answers on the same 16 starting prompts. The descriptive paired difference was +12.5 percentage points (95% resampling interval -18.8 to +43.8). The pretraining-only base model received rewards [1, 0, 1, 1] and an optimizer gradient norm of 6.062. It is the candidate for a future matched comparison starting before RLVR. The longer-term effect on solver accuracy remains open.",
+  "solver_fit_assessment": "Against the original NF4 solver, Qwen2.5-1.5B-Instruct at BF16 gained 0 and lost 1 exact answers on the same 16 starting prompts. The descriptive paired difference was -6.25 percentage points (95% resampling interval -18.8 to +0.0). Against the original NF4 solver, Qwen3.5-2B-Base at NF4 gained 4 and lost 2 exact answers on the same 16 starting prompts. The descriptive paired difference was +12.50 percentage points (95% resampling interval -18.8 to +43.8). The pretraining-only base model received rewards [1, 0, 1, 1] and an optimizer gradient norm of 6.062. It is the candidate for a future matched comparison starting before RLVR. The longer-term effect on solver accuracy remains open. The single update of Qwen2.5-1.5B-Instruct at NF4 and Qwen2.5-1.5B-Instruct at BF16 received rewards [1, 1, 1, 1]: every advantage was zero and the gradient norm was 0, so these tests show that an update fits in memory, not that the configuration learns.",
   "newer_judges": {
     "results": [
       {
@@ -247413,7 +247438,43 @@
         0.6824585040246961,
         0.931355797174943
       ],
-      "change": null
+      "change": null,
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 874,
+        "mixed": 15,
+        "gradient_updates": 15,
+        "clipped": 15,
+        "malformed": 8,
+        "malformed_rewarded": 1,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 4,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 2,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 2,
+            "malformed_rewarded": 1
+          }
+        ]
+      }
     },
     {
       "family": "frozen",
@@ -247434,7 +247495,45 @@
           0.15625
         ],
         "fixed": 2,
-        "harmed": 0
+        "harmed": 0,
+        "mcnemar": 0.5,
+        "holm": 0.5
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 877,
+        "mixed": 17,
+        "gradient_updates": 17,
+        "clipped": 17,
+        "malformed": 11,
+        "malformed_rewarded": 0,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 4,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 2,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 5,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          }
+        ]
       }
     },
     {
@@ -247456,7 +247555,45 @@
           -0.09375
         ],
         "fixed": 1,
-        "harmed": 10
+        "harmed": 10,
+        "mcnemar": 0.01171875,
+        "holm": 0.03515625
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 887,
+        "mixed": 17,
+        "gradient_updates": 17,
+        "clipped": 17,
+        "malformed": 9,
+        "malformed_rewarded": 0,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 5,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 3,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 1,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          }
+        ]
       }
     },
     {
@@ -247478,8 +247615,11 @@
           -0.09375
         ],
         "fixed": 0,
-        "harmed": 7
-      }
+        "harmed": 7,
+        "mcnemar": 0.015625,
+        "holm": 0.03515625
+      },
+      "signal": null
     },
     {
       "family": "original",
@@ -247492,7 +247632,43 @@
         0.032401551298366194,
         0.24218154728387864
       ],
-      "change": null
+      "change": null,
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 657,
+        "mixed": 178,
+        "gradient_updates": 178,
+        "clipped": 154,
+        "malformed": 93,
+        "malformed_rewarded": 49,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 28,
+            "malformed_rewarded": 17
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 27,
+            "malformed_rewarded": 7
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 26,
+            "malformed_rewarded": 17
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 12,
+            "malformed_rewarded": 8
+          }
+        ]
+      }
     },
     {
       "family": "original",
@@ -247513,7 +247689,45 @@
           0.84375
         ],
         "fixed": 23,
-        "harmed": 1
+        "harmed": 1,
+        "mcnemar": 2.9802322387695312e-06,
+        "holm": 3.2782554626464844e-05
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 751,
+        "mixed": 160,
+        "gradient_updates": 160,
+        "clipped": 93,
+        "malformed": 51,
+        "malformed_rewarded": 30,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 10,
+            "malformed_rewarded": 7
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 13,
+            "malformed_rewarded": 8
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 22,
+            "malformed_rewarded": 13
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 6,
+            "malformed_rewarded": 2
+          }
+        ]
       }
     },
     {
@@ -247535,7 +247749,45 @@
           0.71875
         ],
         "fixed": 18,
-        "harmed": 0
+        "harmed": 0,
+        "mcnemar": 7.62939453125e-06,
+        "holm": 6.103515625e-05
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 965,
+        "mixed": 38,
+        "gradient_updates": 38,
+        "clipped": 27,
+        "malformed": 17,
+        "malformed_rewarded": 14,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 4,
+            "malformed_rewarded": 4
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 5,
+            "malformed_rewarded": 2
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 4,
+            "malformed_rewarded": 4
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 4,
+            "malformed_rewarded": 4
+          }
+        ]
       }
     },
     {
@@ -247557,7 +247809,45 @@
           0.8125
         ],
         "fixed": 21,
-        "harmed": 0
+        "harmed": 0,
+        "mcnemar": 9.5367431640625e-07,
+        "holm": 1.1444091796875e-05
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 993,
+        "mixed": 16,
+        "gradient_updates": 16,
+        "clipped": 10,
+        "malformed": 23,
+        "malformed_rewarded": 20,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 4,
+            "malformed_rewarded": 4
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 5,
+            "malformed_rewarded": 3
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 14,
+            "malformed_rewarded": 13
+          }
+        ]
       }
     },
     {
@@ -247579,8 +247869,11 @@
           0.6875
         ],
         "fixed": 17,
-        "harmed": 0
-      }
+        "harmed": 0,
+        "mcnemar": 1.52587890625e-05,
+        "holm": 0.0001068115234375
+      },
+      "signal": null
     },
     {
       "family": "original",
@@ -247601,7 +247894,45 @@
           1.0
         ],
         "fixed": 29,
-        "harmed": 0
+        "harmed": 0,
+        "mcnemar": 3.725290298461914e-09,
+        "holm": 6.332993507385254e-08
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 926,
+        "mixed": 22,
+        "gradient_updates": 22,
+        "clipped": 22,
+        "malformed": 8,
+        "malformed_rewarded": 0,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 4,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 3,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 1,
+            "malformed_rewarded": 0
+          }
+        ]
       }
     },
     {
@@ -247623,7 +247954,45 @@
           0.1875
         ],
         "fixed": 3,
-        "harmed": 1
+        "harmed": 1,
+        "mcnemar": 0.625,
+        "holm": 1.0
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 673,
+        "mixed": 177,
+        "gradient_updates": 177,
+        "clipped": 102,
+        "malformed": 10,
+        "malformed_rewarded": 7,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 2,
+            "malformed_rewarded": 1
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 4,
+            "malformed_rewarded": 2
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 4,
+            "malformed_rewarded": 4
+          }
+        ]
       }
     },
     {
@@ -247645,7 +248014,45 @@
           0.96875
         ],
         "fixed": 28,
-        "harmed": 0
+        "harmed": 0,
+        "mcnemar": 7.450580596923828e-09,
+        "holm": 1.1920928955078125e-07
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 628,
+        "mixed": 151,
+        "gradient_updates": 151,
+        "clipped": 34,
+        "malformed": 11,
+        "malformed_rewarded": 0,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 4,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 6,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 1,
+            "malformed_rewarded": 0
+          }
+        ]
       }
     },
     {
@@ -247667,7 +248074,45 @@
           0.84375
         ],
         "fixed": 22,
-        "harmed": 1
+        "harmed": 1,
+        "mcnemar": 5.7220458984375e-06,
+        "holm": 5.14984130859375e-05
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 738,
+        "mixed": 160,
+        "gradient_updates": 160,
+        "clipped": 115,
+        "malformed": 42,
+        "malformed_rewarded": 28,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 26,
+            "malformed_rewarded": 17
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 14,
+            "malformed_rewarded": 11
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 1,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 1,
+            "malformed_rewarded": 0
+          }
+        ]
       }
     },
     {
@@ -247689,7 +248134,45 @@
           0.125
         ],
         "fixed": 2,
-        "harmed": 1
+        "harmed": 1,
+        "mcnemar": 1.0,
+        "holm": 1.0
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 908,
+        "mixed": 82,
+        "gradient_updates": 82,
+        "clipped": 68,
+        "malformed": 87,
+        "malformed_rewarded": 78,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 9,
+            "malformed_rewarded": 9
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 15,
+            "malformed_rewarded": 14
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 51,
+            "malformed_rewarded": 45
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 12,
+            "malformed_rewarded": 10
+          }
+        ]
       }
     },
     {
@@ -247711,7 +248194,45 @@
           0.84375
         ],
         "fixed": 22,
-        "harmed": 0
+        "harmed": 0,
+        "mcnemar": 4.76837158203125e-07,
+        "holm": 6.198883056640625e-06
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 1023,
+        "mixed": 1,
+        "gradient_updates": 1,
+        "clipped": 0,
+        "malformed": 9,
+        "malformed_rewarded": 9,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 3,
+            "malformed_rewarded": 3
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 3,
+            "malformed_rewarded": 3
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 2,
+            "malformed_rewarded": 2
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 1,
+            "malformed_rewarded": 1
+          }
+        ]
       }
     },
     {
@@ -247733,7 +248254,45 @@
           0.09375
         ],
         "fixed": 2,
-        "harmed": 3
+        "harmed": 3,
+        "mcnemar": 1.0,
+        "holm": 1.0
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 720,
+        "mixed": 173,
+        "gradient_updates": 173,
+        "clipped": 146,
+        "malformed": 453,
+        "malformed_rewarded": 321,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 17,
+            "malformed_rewarded": 12
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 109,
+            "malformed_rewarded": 69
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 148,
+            "malformed_rewarded": 108
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 179,
+            "malformed_rewarded": 132
+          }
+        ]
       }
     },
     {
@@ -247755,7 +248314,45 @@
           0.96875
         ],
         "fixed": 28,
-        "harmed": 0
+        "harmed": 0,
+        "mcnemar": 7.450580596923828e-09,
+        "holm": 1.1920928955078125e-07
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 854,
+        "mixed": 119,
+        "gradient_updates": 119,
+        "clipped": 48,
+        "malformed": 6,
+        "malformed_rewarded": 4,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 3,
+            "malformed_rewarded": 3
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 3,
+            "malformed_rewarded": 1
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          }
+        ]
       }
     },
     {
@@ -247777,7 +248374,45 @@
           0.90625
         ],
         "fixed": 25,
-        "harmed": 0
+        "harmed": 0,
+        "mcnemar": 5.960464477539063e-08,
+        "holm": 8.344650268554688e-07
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 954,
+        "mixed": 59,
+        "gradient_updates": 59,
+        "clipped": 27,
+        "malformed": 26,
+        "malformed_rewarded": 23,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 3,
+            "malformed_rewarded": 3
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 10,
+            "malformed_rewarded": 9
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 11,
+            "malformed_rewarded": 10
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 2,
+            "malformed_rewarded": 1
+          }
+        ]
       }
     },
     {
@@ -247799,7 +248434,45 @@
           0.6875
         ],
         "fixed": 17,
-        "harmed": 0
+        "harmed": 0,
+        "mcnemar": 1.52587890625e-05,
+        "holm": 0.0001068115234375
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 1024,
+        "mixed": 0,
+        "gradient_updates": 0,
+        "clipped": 0,
+        "malformed": 11,
+        "malformed_rewarded": 11,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 3,
+            "malformed_rewarded": 3
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 3,
+            "malformed_rewarded": 3
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 4,
+            "malformed_rewarded": 4
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 1,
+            "malformed_rewarded": 1
+          }
+        ]
       }
     },
     {
@@ -247821,7 +248494,45 @@
           0.6875
         ],
         "fixed": 17,
-        "harmed": 0
+        "harmed": 0,
+        "mcnemar": 1.52587890625e-05,
+        "holm": 0.0001068115234375
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 1024,
+        "mixed": 0,
+        "gradient_updates": 0,
+        "clipped": 0,
+        "malformed": 11,
+        "malformed_rewarded": 11,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 3,
+            "malformed_rewarded": 3
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 3,
+            "malformed_rewarded": 3
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 4,
+            "malformed_rewarded": 4
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 1,
+            "malformed_rewarded": 1
+          }
+        ]
       }
     },
     {
@@ -247843,7 +248554,45 @@
           0.84375
         ],
         "fixed": 23,
-        "harmed": 1
+        "harmed": 1,
+        "mcnemar": 2.9802322387695312e-06,
+        "holm": 3.2782554626464844e-05
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 1021,
+        "mixed": 3,
+        "gradient_updates": 3,
+        "clipped": 2,
+        "malformed": 9,
+        "malformed_rewarded": 9,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 2,
+            "malformed_rewarded": 2
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 4,
+            "malformed_rewarded": 4
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 3,
+            "malformed_rewarded": 3
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          }
+        ]
       }
     },
     {
@@ -247854,7 +248603,43 @@
       "correct": null,
       "n": null,
       "interval": null,
-      "change": null
+      "change": null,
+      "signal": {
+        "groups": 20,
+        "samples": 80,
+        "rewarded": 77,
+        "mixed": 3,
+        "gradient_updates": 3,
+        "clipped": 2,
+        "malformed": 0,
+        "malformed_rewarded": 0,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 5,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 6,
+            "last_update": 10,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 11,
+            "last_update": 15,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          },
+          {
+            "first_update": 16,
+            "last_update": 20,
+            "malformed": 0,
+            "malformed_rewarded": 0
+          }
+        ]
+      }
     },
     {
       "family": "original",
@@ -247875,10 +248660,319 @@
           0.0
         ],
         "fixed": 0,
-        "harmed": 1
+        "harmed": 1,
+        "mcnemar": 1.0,
+        "holm": 1.0
+      },
+      "signal": {
+        "groups": 256,
+        "samples": 1024,
+        "rewarded": 1022,
+        "mixed": 2,
+        "gradient_updates": 2,
+        "clipped": 2,
+        "malformed": 39,
+        "malformed_rewarded": 39,
+        "quarters": [
+          {
+            "first_update": 1,
+            "last_update": 64,
+            "malformed": 3,
+            "malformed_rewarded": 3
+          },
+          {
+            "first_update": 65,
+            "last_update": 128,
+            "malformed": 6,
+            "malformed_rewarded": 6
+          },
+          {
+            "first_update": 129,
+            "last_update": 192,
+            "malformed": 15,
+            "malformed_rewarded": 15
+          },
+          {
+            "first_update": 193,
+            "last_update": 256,
+            "malformed": 15,
+            "malformed_rewarded": 15
+          }
+        ]
       }
     }
   ],
+  "variance": {
+    "pairs": {
+      "frozen": [
+        {
+          "left": "winner-d1",
+          "right": "winner-d2",
+          "seed": 17,
+          "first_answer_difference": 8,
+          "first_credit_difference": null,
+          "compared": 3,
+          "mismatched": 2,
+          "first_mismatch": {
+            "update": 3,
+            "left": 19.375,
+            "right": 18.625
+          }
+        },
+        {
+          "left": "winner-d1",
+          "right": "winner-d3",
+          "seed": 17,
+          "first_answer_difference": 3,
+          "first_credit_difference": null,
+          "compared": 1,
+          "mismatched": 0,
+          "first_mismatch": null
+        },
+        {
+          "left": "winner-d2",
+          "right": "winner-d3",
+          "seed": 17,
+          "first_answer_difference": 3,
+          "first_credit_difference": null,
+          "compared": 1,
+          "mismatched": 0,
+          "first_mismatch": null
+        }
+      ],
+      "original": [
+        {
+          "left": "d3-17",
+          "right": "d2-17",
+          "seed": 17,
+          "first_answer_difference": null,
+          "first_credit_difference": 3,
+          "compared": 2,
+          "mismatched": 1,
+          "first_mismatch": {
+            "update": 2,
+            "left": 8.1875,
+            "right": 7.96875
+          }
+        },
+        {
+          "left": "d3-17",
+          "right": "shuffle-17",
+          "seed": 17,
+          "first_answer_difference": null,
+          "first_credit_difference": 2,
+          "compared": 1,
+          "mismatched": 0,
+          "first_mismatch": null
+        },
+        {
+          "left": "d3-17",
+          "right": "exact-prefix1",
+          "seed": 17,
+          "first_answer_difference": null,
+          "first_credit_difference": 3,
+          "compared": 2,
+          "mismatched": 1,
+          "first_mismatch": {
+            "update": 2,
+            "left": 8.1875,
+            "right": 7.90625
+          }
+        },
+        {
+          "left": "d3-17",
+          "right": "top-prefix1",
+          "seed": 17,
+          "first_answer_difference": 2,
+          "first_credit_difference": null,
+          "compared": 1,
+          "mismatched": 1,
+          "first_mismatch": {
+            "update": 1,
+            "left": 2.484375,
+            "right": 2.46875
+          }
+        },
+        {
+          "left": "d2-17",
+          "right": "shuffle-17",
+          "seed": 17,
+          "first_answer_difference": null,
+          "first_credit_difference": 2,
+          "compared": 1,
+          "mismatched": 0,
+          "first_mismatch": null
+        },
+        {
+          "left": "d2-17",
+          "right": "exact-prefix1",
+          "seed": 17,
+          "first_answer_difference": null,
+          "first_credit_difference": 6,
+          "compared": 3,
+          "mismatched": 2,
+          "first_mismatch": {
+            "update": 2,
+            "left": 7.96875,
+            "right": 7.90625
+          }
+        },
+        {
+          "left": "d2-17",
+          "right": "top-prefix1",
+          "seed": 17,
+          "first_answer_difference": 2,
+          "first_credit_difference": null,
+          "compared": 1,
+          "mismatched": 1,
+          "first_mismatch": {
+            "update": 1,
+            "left": 2.484375,
+            "right": 2.46875
+          }
+        },
+        {
+          "left": "oracle-17",
+          "right": "hybrid-17",
+          "seed": 17,
+          "first_answer_difference": null,
+          "first_credit_difference": 4,
+          "compared": 1,
+          "mismatched": 0,
+          "first_mismatch": null
+        },
+        {
+          "left": "shuffle-17",
+          "right": "exact-prefix1",
+          "seed": 17,
+          "first_answer_difference": null,
+          "first_credit_difference": 2,
+          "compared": 1,
+          "mismatched": 0,
+          "first_mismatch": null
+        },
+        {
+          "left": "shuffle-17",
+          "right": "top-prefix1",
+          "seed": 17,
+          "first_answer_difference": 2,
+          "first_credit_difference": null,
+          "compared": 1,
+          "mismatched": 1,
+          "first_mismatch": {
+            "update": 1,
+            "left": 2.484375,
+            "right": 2.46875
+          }
+        },
+        {
+          "left": "exact-prefix1",
+          "right": "top-prefix1",
+          "seed": 17,
+          "first_answer_difference": 2,
+          "first_credit_difference": null,
+          "compared": 1,
+          "mismatched": 1,
+          "first_mismatch": {
+            "update": 1,
+            "left": 2.484375,
+            "right": 2.46875
+          }
+        },
+        {
+          "left": "exact-prefix2",
+          "right": "top-prefix2",
+          "seed": 17,
+          "first_answer_difference": 3,
+          "first_credit_difference": null,
+          "compared": 1,
+          "mismatched": 0,
+          "first_mismatch": null
+        },
+        {
+          "left": "top-prefix3",
+          "right": "top-depth2",
+          "seed": 17,
+          "first_answer_difference": 7,
+          "first_credit_difference": null,
+          "compared": 1,
+          "mismatched": 1,
+          "first_mismatch": {
+            "update": 4,
+            "left": 0.0005340576171875,
+            "right": 0.000514984130859375
+          }
+        }
+      ]
+    },
+    "sources": {
+      "frozen|new-judges/winner-d1": "frozen Judge 1",
+      "frozen|new-judges/winner-d2": "frozen Judge 2",
+      "frozen|new-judges/winner-d3": "frozen Judge 3",
+      "original|d3-17": "original Judge 3",
+      "original|d2-17": "original Judge 2",
+      "original|d1-17": "original Judge 1",
+      "original|flat-17": "Judge 1 vote",
+      "original|oracle-17": "control",
+      "original|hybrid-17": "control",
+      "original|shuffle-17": "control",
+      "original|exact-prefix1": "original Judge 3",
+      "original|exact-prefix2": "original Judge 3",
+      "original|exact-prefix3": "fitted Judge 3",
+      "original|top-prefix1": "original Judge 3",
+      "original|top-prefix2": "original Judge 3",
+      "original|top-prefix3": "fitted Judge 3",
+      "original|alt-exact-solver": "fitted Judge 3",
+      "original|alt-top-solver": "fitted Judge 3",
+      "original|d3-29": "original Judge 3",
+      "original|d2-29": "original Judge 2",
+      "original|flat-29": "Judge 1 vote",
+      "original|d3-43": "original Judge 3",
+      "original|d2-43": "original Judge 2",
+      "original|flat-43": "Judge 1 vote",
+      "original|exact-depth1": "fitted Judge 1",
+      "original|exact-depth2": "fitted Judge 2",
+      "original|top-depth1": "fitted Judge 1",
+      "original|top-depth2": "fitted Judge 2",
+      "original|learn-oracle-17": "control",
+      "original|learn-shuffle-17": "control"
+    },
+    "collapse": {
+      "original Judge 3": {
+        "arms": [
+          "d3-17",
+          "exact-prefix1",
+          "exact-prefix2",
+          "top-prefix1",
+          "top-prefix2"
+        ],
+        "collapsed": [
+          "d3-17",
+          "exact-prefix2",
+          "top-prefix1"
+        ]
+      },
+      "other judge": {
+        "arms": [
+          "d2-17",
+          "d1-17",
+          "flat-17",
+          "exact-prefix3",
+          "top-prefix3",
+          "top-depth1",
+          "alt-exact-solver"
+        ],
+        "collapsed": [
+          "alt-exact-solver"
+        ]
+      },
+      "never updated": [
+        "exact-depth1",
+        "exact-depth2"
+      ],
+      "threshold": 5
+    }
+  },
   "primary": {
     "status": "pending",
     "reason": "Incomplete matched final checkpoints or IDs",

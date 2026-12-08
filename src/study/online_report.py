@@ -12,9 +12,10 @@ from .learnability_analysis import paired_change
 from .learning_review import execute_steps
 from .online_evidence import audit_intervention, paired_examples, solver_bit
 from .online_solvers import NAMES, ORIGINAL_PAIR, SINGLE
-from .online_trajectory import cross_run_differences, trajectory_evidence, trajectory_note, trajectory_text
+from .online_trajectory import cross_run_differences, gradient_note, trajectory_evidence, trajectory_note, trajectory_text
 from .prompts import messages
 from .records import terminal
+from .run_variance import matched_input_gradients
 from .storage import atomic, read_json, rows, write_json
 from .tables import markdown
 
@@ -153,6 +154,12 @@ def checked_development(folder, keys):
     return score, replay
 
 
+def same_input_gradients(root, left, right):
+    """Logged gradient norms of two same-seed runs on the updates before their inputs first differ."""
+    return matched_input_gradients(*(list(rows(root/name/"rollouts.jsonl")) for name in (left, right)),
+                                   *(list(rows(root/name/"metrics.jsonl")) for name in (left, right)))
+
+
 def verify_pair(root):
     """Verify both interventions, held-fixed inputs, raw terminal rewards, and paired endpoint."""
     plan = read_json(root/"new-judges/online-plan.json", {})
@@ -186,7 +193,7 @@ def verify_pair(root):
     comparison = dict(vs_base=[paired_change(s,baseline) for s in scores], d3_minus_d2=difference,
                       initial_adapter_sha256=identity, first_four_answers_matched=first[0]==first[1],
                       final_adapter_sha256=weights, matched_groups=same, development_replays=replays,
-                      trajectory=trajectory_evidence(*trajectories),
+                      trajectory=dict(**trajectory_evidence(*trajectories), gradients=same_input_gradients(root, *ORIGINAL_PAIR)),
                       prompt_order_sha256=signatures, examples=cases)
     write_json(root/"new-judges/online-comparison.json", comparison)
     return comparison
@@ -234,7 +241,8 @@ def verify_three_depths(root, pair):
     differences = dict(one_minus_base=paired_change(scores[1],scores[0]),
                        two_minus_one=paired_change(scores[2],scores[1]), three_minus_one=paired_change(scores[3],scores[1]),
                        three_minus_two=pair["d3_minus_d2"])
-    trajectories = {name:cross_run_differences(rows(folder/"rollouts.jsonl"),rows(root/name/"rollouts.jsonl"))
+    trajectories = {name:dict(**cross_run_differences(rows(folder/"rollouts.jsonl"),rows(root/name/"rollouts.jsonl")),
+                              gradients=same_input_gradients(root, SINGLE, name))
                     for name in ORIGINAL_PAIR}
     result = dict(arms=arms, contrasts=differences, initial_adapter_sha256=identity, prompt_order_sha256=digests,
                   interventions=interventions, examples=paired_examples(cohorts), trajectories_from_one=trajectories)
@@ -311,7 +319,7 @@ def conclusion(study):
         if first is not None and credit is not None and first < credit:
             summary += (f"The one- and two-judge runs first sampled different answers at update {first}. "
                         f"Their actual relative credit first differed at update {credit}. "
-                        "The logs leave the cause of the initial divergence unresolved. ")
+                        +gradient_note(timing.get("gradients"))+" ")
         return summary+"The paired intervals describe these seed-17 checkpoints on the development cohort."
     return (f"The three-judge solver changed exact development accuracy by {100*effect['delta']:+.2f} percentage points "
             f"relative to the two-judge solver (paired 95% interval {100*lo:+.1f} to {100*hi:+.1f}). "
@@ -374,9 +382,11 @@ def solver_examples(study):
         data = [[e["expression"],", ".join(map(str,e["expected"])),
                  *(f"`{t}` ({'correct' if y else 'wrong'})" for t,y in zip(e["traces"],e["correct"],strict=True))]
                 for e in complete["examples"]]
-        return ("### What each solver wrote on the same calculation\n\n"+
+        return ("### What each solver wrote on the same calculation (frozen Qwen3.5-4B judges)\n\n"+
                 markdown(["Expression","Exact steps","One-judge solver","Two-judge solver","Three-judge solver"],data)+
-                "\n\nEach row is the first development problem with that combination of successes and failures. "
+                "\n\nThese solvers were trained with rewards from frozen Qwen3.5-4B judges (`winner-d1`, `winner-d2`, "
+                "`winner-d3`), not with the Qwen2.5-1.5B-Instruct judges of the original study. "
+                "Each row is the first development problem with that combination of successes and failures. "
                 f"The entries give the predicted first and second step. The explorer shows the literal judge reports "
                 f"for every answer in these rows. [Interactive explorer]({PAGES})\n\n")
     examples = study.get("comparison",{}).get("examples",[])
@@ -438,11 +448,17 @@ def fit_assessment(measured):
         name = f"{r['model'].split('/')[-1]} at {r['precision'].upper()}"
         notes.append(f"Against the original NF4 solver, {name} gained {effect['fixed']} and lost {effect['harmed']} "
                      f"exact answers on the same {effect['n']} starting prompts. The descriptive paired difference was "
-                     f"{100*effect['delta']:+.1f} percentage points (95% resampling interval {100*lo:+.1f} to {100*hi:+.1f}).")
+                     f"{100*effect['delta']:+.2f} percentage points (95% resampling interval {100*lo:+.1f} to {100*hi:+.1f}).")
         if r["key"]=="base-2b" and r.get("updates")==1 and (r.get("gradient_norm") or 0)>0:
             notes.append(f"The pretraining-only base model received rewards {r['group_rewards']} and an optimizer gradient "
                          f"norm of {r['gradient_norm']:.4g}. It is the candidate for a future matched comparison starting before RLVR. "
                          "The longer-term effect on solver accuracy remains open.")
+    idle = [r for r in measured if r.get("updates")==1 and r.get("gradient_norm")==0]
+    if idle:
+        # Equal rewards in the one group give every sample zero advantage, so the test update carried no gradient.
+        notes.append("The single update of " + " and ".join(f"{r['model'].split('/')[-1]} at {r['precision'].upper()}"
+                     for r in idle) + f" received rewards {idle[0]['group_rewards']}: every advantage was zero and the "
+                     "gradient norm was 0, so these tests show that an update fits in memory, not that the configuration learns.")
     return " ".join(notes)
 
 

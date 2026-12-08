@@ -9,7 +9,7 @@
 | Frozen Qwen3.5-4B Judge 2 | 256 | 17/256 | 29/32 (90.6%) |
 | Frozen Qwen3.5-4B Judge 3 | 256 | 15/256 | 27/32 (84.4%) |
 
-Relative to the one-judge solver, the two-judge solver gained 12 solutions and lost 1. The three-judge solver gained 10 and lost 1. Three minus two was -6.25 percentage points. The one-judge baseline was registered after the deeper scores were known. On the two-judge run’s own training answers, Judge 2 changed relative credit in 1/256 groups compared with Judge 1. On the three-judge run’s own answers, Judge 3 fixed 4 verdicts and introduced 0 errors, changing relative credit in 0/256 groups. The one- and two-judge runs first sampled different answers at update 8. Their actual relative credit first differed at update 22. The logs leave the cause of the initial divergence unresolved. The paired intervals describe these seed-17 checkpoints on the development cohort. [Protocol and decoder](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/blob/main/reports/newer-frozen-judges.md#online-solver-comparison) · [Rollouts, rewards and exact scores](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges).
+Relative to the one-judge solver, the two-judge solver gained 12 solutions and lost 1. The three-judge solver gained 10 and lost 1. Three minus two was -6.25 percentage points. The one-judge baseline was registered after the deeper scores were known. On the two-judge run’s own training answers, Judge 2 changed relative credit in 1/256 groups compared with Judge 1. On the three-judge run’s own answers, Judge 3 fixed 4 verdicts and introduced 0 errors, changing relative credit in 0/256 groups. The one- and two-judge runs first sampled different answers at update 8. Their actual relative credit first differed at update 22. Before that point both runs saw identical prompts, answers and relative credit, yet their logged gradient norms differed on 2 of 3 updates with mixed rewards, first at update 3 (19.375 against 18.625). Training is not bit-reproducible: a numerical difference in the optimizer computation, not judge credit, is the earliest recorded difference between the runs. The paired intervals describe these seed-17 checkpoints on the development cohort. [Protocol and decoder](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/blob/main/reports/newer-frozen-judges.md#online-solver-comparison) · [Rollouts, rewards and exact scores](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/new-judges).
 
 The single-judge arm uses Judge 1's first verdict directly. Each additional judge reads the earlier reports. Only the solver learns. All runs use matched initialization, seed, prompt order and update budget. [One-judge addendum](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/blob/main/reports/newer-frozen-judges.md#one-judge-baseline-addendum).
 
@@ -34,7 +34,7 @@ A correct verdict accepts correct arithmetic or rejects an arithmetic or format 
 
 ![Exact solver accuracy and the fraction of groups with mixed rewards](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/raw/refs/heads/main/docs/assets/online-solvers.png)
 
-### What each solver wrote on the same calculation
+### What each solver wrote on the same calculation (frozen Qwen3.5-4B judges)
 
 | Expression | Exact steps | One-judge solver | Two-judge solver | Three-judge solver |
 | --- | --- | --- | --- | --- |
@@ -44,7 +44,7 @@ A correct verdict accepts correct arithmetic or rejects an arithmetic or format 
 | (12 - 12) + 11 | 0, 11 | `0,13` (wrong) | `0,11` (correct) | `0,13` (wrong) |
 | (1 + 6) - 6 | 7, 1 | `7,1` (correct) | `7,-5` (wrong) | `7, -5` (wrong) |
 
-Each row is the first development problem with that combination of successes and failures. The entries give the predicted first and second step. The explorer shows the literal judge reports for every answer in these rows. [Interactive explorer](https://burnycoder.github.io/verifying-verifier-of-verifier-llm-reinforcement-learning/)
+These solvers were trained with rewards from frozen Qwen3.5-4B judges (`winner-d1`, `winner-d2`, `winner-d3`), not with the Qwen2.5-1.5B-Instruct judges of the original study. Each row is the first development problem with that combination of successes and failures. The entries give the predicted first and second step. The explorer shows the literal judge reports for every answer in these rows. [Interactive explorer](https://burnycoder.github.io/verifying-verifier-of-verifier-llm-reinforcement-learning/)
 
 ### Solver precision and pretraining-only hardware checks
 
@@ -54,13 +54,68 @@ Each row is the first development problem with that combination of successes and
 | Qwen2.5-1.5B-Instruct | BF16 | One update completed | 16/16 | 9/16 | 3,161 MiB |
 | Qwen3.5-2B-Base | NF4 | One update completed | 16/16 | 12/16 | 3,587 MiB |
 
-Starting accuracy uses greedy decoding on the same train-split calibration problems before the disposable update. The 4B judge ran on the same GPU. Peak allocation is PyTorch memory for the solver process alone. Against the original NF4 solver, Qwen2.5-1.5B-Instruct at BF16 gained 0 and lost 1 exact answers on the same 16 starting prompts. The descriptive paired difference was -6.2 percentage points (95% resampling interval -18.8 to +0.0). Against the original NF4 solver, Qwen3.5-2B-Base at NF4 gained 4 and lost 2 exact answers on the same 16 starting prompts. The descriptive paired difference was +12.5 percentage points (95% resampling interval -18.8 to +43.8). The pretraining-only base model received rewards [1, 0, 1, 1] and an optimizer gradient norm of 6.062. It is the candidate for a future matched comparison starting before RLVR. The longer-term effect on solver accuracy remains open. [Hardware protocol](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/blob/main/reports/solver-precision.md) · [Measured costs and outcomes](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/solver-fit).
+Starting accuracy uses greedy decoding on the same train-split calibration problems before the disposable update. The 4B judge ran on the same GPU. Peak allocation is PyTorch memory for the solver process alone. Against the original NF4 solver, Qwen2.5-1.5B-Instruct at BF16 gained 0 and lost 1 exact answers on the same 16 starting prompts. The descriptive paired difference was -6.25 percentage points (95% resampling interval -18.8 to +0.0). Against the original NF4 solver, Qwen3.5-2B-Base at NF4 gained 4 and lost 2 exact answers on the same 16 starting prompts. The descriptive paired difference was +12.50 percentage points (95% resampling interval -18.8 to +43.8). The pretraining-only base model received rewards [1, 0, 1, 1] and an optimizer gradient norm of 6.062. It is the candidate for a future matched comparison starting before RLVR. The longer-term effect on solver accuracy remains open. The single update of Qwen2.5-1.5B-Instruct at NF4 and Qwen2.5-1.5B-Instruct at BF16 received rewards [1, 1, 1, 1]: every advantage was zero and the gradient norm was 0, so these tests show that an update fits in memory, not that the configuration learns. [Hardware protocol](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/blob/main/reports/solver-precision.md) · [Measured costs and outcomes](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/tree/main/results/solver-fit).
 
 [Precision trials, paired arithmetic scores and the actual optimizer groups](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/blob/main/reports/reviews/solver-precision.md).
 
 [Paired effects and independent reward checks](https://github.com/BurnyCoder/verifying-verifier-of-verifier-llm-reinforcement-learning/blob/main/reports/reviews/online-solvers.md).
 
 [Frozen judge comparisons and independent confirmation](new-judges/learnings.md).
+
+## Run-to-run variance
+
+**In plain words.** Two training runs that start from the same weights, see the same problems in the same order and receive the same rewards should end up identical. Here they do not: tiny numerical differences in the GPU computation (non-deterministic kernels, or kernel choices that depend on the process's memory layout) make otherwise identical runs drift apart, and the drift grows once the solver samples a different answer. A single run per reward rule therefore cannot tell a reward effect from this drift.
+
+**Technically.** Before two same-seed runs first sample different answers or assign different relative credit, every input to the optimizer is identical, so with deterministic kernels their logged pre-clipping gradient norms would match on every update with mixed rewards. The table lists every same-seed pair with at least one such update. No deterministic-algorithm settings were enabled ([PyTorch reproducibility](https://docs.pytorch.org/docs/stable/notes/randomness.html)).
+
+| Judges | Runs (same seed) | Updates with identical inputs | Different gradient norms | First different gradient norm | Comparison ends |
+| --- | --- | --- | --- | --- | --- |
+| Frozen Qwen3.5-4B | `winner-d1` · `winner-d2` | 3 | 2 | update 3: 19.375 vs 18.625 | answers differ at update 8 |
+| Frozen Qwen3.5-4B | `winner-d1` · `winner-d3` | 1 | 0 | — | answers differ at update 3 |
+| Frozen Qwen3.5-4B | `winner-d2` · `winner-d3` | 1 | 0 | — | answers differ at update 3 |
+| Qwen2.5-1.5B-Instruct | `d3-17` · `d2-17` | 2 | 1 | update 2: 8.1875 vs 7.9688 | credit differs at update 3 |
+| Qwen2.5-1.5B-Instruct | `d3-17` · `shuffle-17` | 1 | 0 | — | credit differs at update 2 |
+| Qwen2.5-1.5B-Instruct | `d3-17` · `exact-prefix1` | 2 | 1 | update 2: 8.1875 vs 7.9062 | credit differs at update 3 |
+| Qwen2.5-1.5B-Instruct | `d3-17` · `top-prefix1` | 1 | 1 | update 1: 2.4844 vs 2.4688 | answers differ at update 2 |
+| Qwen2.5-1.5B-Instruct | `d2-17` · `shuffle-17` | 1 | 0 | — | credit differs at update 2 |
+| Qwen2.5-1.5B-Instruct | `d2-17` · `exact-prefix1` | 3 | 2 | update 2: 7.9688 vs 7.9062 | credit differs at update 6 |
+| Qwen2.5-1.5B-Instruct | `d2-17` · `top-prefix1` | 1 | 1 | update 1: 2.4844 vs 2.4688 | answers differ at update 2 |
+| Qwen2.5-1.5B-Instruct | `oracle-17` · `hybrid-17` | 1 | 0 | — | credit differs at update 4 |
+| Qwen2.5-1.5B-Instruct | `shuffle-17` · `exact-prefix1` | 1 | 0 | — | credit differs at update 2 |
+| Qwen2.5-1.5B-Instruct | `shuffle-17` · `top-prefix1` | 1 | 1 | update 1: 2.4844 vs 2.4688 | answers differ at update 2 |
+| Qwen2.5-1.5B-Instruct | `exact-prefix1` · `top-prefix1` | 1 | 1 | update 1: 2.4844 vs 2.4688 | answers differ at update 2 |
+| Qwen2.5-1.5B-Instruct | `exact-prefix2` · `top-prefix2` | 1 | 0 | — | answers differ at update 3 |
+| Qwen2.5-1.5B-Instruct | `top-prefix3` · `top-depth2` | 1 | 1 | update 4: 0.00053406 vs 0.00051498 | answers differ at update 7 |
+
+A group of four answers with equal rewards gets zero advantage, but AdamW keeps stepping on its momentum ([Loshchilov and Hutter](https://arxiv.org/abs/1711.05101)), so an arm with one informative group still moves every adapter weight. Judge rewards contain no format check, so a judge can pay for a malformed answer. Across the 21 runs below, 3,747 of 5,140 updates had a zero gradient. Trainer rescales the global gradient norm to at most 1 ([`max_grad_norm` default](https://huggingface.co/docs/transformers/main_classes/trainer#transformers.TrainingArguments.max_grad_norm)); 901 of the 1,393 non-zero gradients exceeded it and were rescaled.
+
+| Judges | Arm | Reward source | Groups with mixed rewards | Rewarded samples | Malformed answers rewarded | Exact development solutions |
+| --- | --- | --- | --- | --- | --- | --- |
+| Frozen Qwen3.5-4B | `d3` | frozen Judge 3 | 15/256 | 874/1,024 | 1/8 | 27/32 |
+| Frozen Qwen3.5-4B | `d2` | frozen Judge 2 | 17/256 | 877/1,024 | 0/11 | 29/32 |
+| Frozen Qwen3.5-4B | `d1` | frozen Judge 1 | 17/256 | 887/1,024 | 0/9 | 18/32 |
+| Qwen2.5-1.5B-Instruct | `d3-17` | original Judge 3 | 178/256 | 657/1,024 | 49/93 | 3/32 |
+| Qwen2.5-1.5B-Instruct | `d2-17` | original Judge 2 | 160/256 | 751/1,024 | 30/51 | 25/32 |
+| Qwen2.5-1.5B-Instruct | `d1-17` | original Judge 1 | 38/256 | 965/1,024 | 14/17 | 21/32 |
+| Qwen2.5-1.5B-Instruct | `flat-17` | Judge 1 vote | 16/256 | 993/1,024 | 20/23 | 24/32 |
+| Qwen2.5-1.5B-Instruct | `oracle-17` | control | 22/256 | 926/1,024 | 0/8 | 32/32 |
+| Qwen2.5-1.5B-Instruct | `shuffle-17` | control | 177/256 | 673/1,024 | 7/10 | 5/32 |
+| Qwen2.5-1.5B-Instruct | `hybrid-17` | control | 151/256 | 628/1,024 | 0/11 | 31/32 |
+| Qwen2.5-1.5B-Instruct | `exact-prefix1` | original Judge 3 | 160/256 | 738/1,024 | 28/42 | 24/32 |
+| Qwen2.5-1.5B-Instruct | `exact-prefix2` | original Judge 3 | 82/256 | 908/1,024 | 78/87 | 4/32 |
+| Qwen2.5-1.5B-Instruct | `exact-prefix3` | fitted Judge 3 | 1/256 | 1,023/1,024 | 9/9 | 25/32 |
+| Qwen2.5-1.5B-Instruct | `top-prefix1` | original Judge 3 | 173/256 | 720/1,024 | 321/453 | 2/32 |
+| Qwen2.5-1.5B-Instruct | `top-prefix2` | original Judge 3 | 119/256 | 854/1,024 | 4/6 | 31/32 |
+| Qwen2.5-1.5B-Instruct | `top-prefix3` | fitted Judge 3 | 59/256 | 954/1,024 | 23/26 | 28/32 |
+| Qwen2.5-1.5B-Instruct | `exact-depth1` | fitted Judge 1 | 0/256 | 1,024/1,024 | 11/11 | 20/32 |
+| Qwen2.5-1.5B-Instruct | `exact-depth2` | fitted Judge 2 | 0/256 | 1,024/1,024 | 11/11 | 20/32 |
+| Qwen2.5-1.5B-Instruct | `top-depth1` | fitted Judge 1 | 3/256 | 1,021/1,024 | 9/9 | 25/32 |
+| Qwen2.5-1.5B-Instruct | `top-depth2` | fitted Judge 2 | 3/20 | 77/80 | 0/0 | Pending |
+| Qwen2.5-1.5B-Instruct | `alt-exact-solver` | fitted Judge 3 | 2/256 | 1,022/1,024 | 39/39 | 2/32 |
+
+**Post hoc collapse pattern (exploratory).** Counting a solver as collapsed when it solved at most 5/32 development problems (a threshold chosen after seeing the scores), 3 of 5 runs rewarded by the original Judge 3 collapsed (collapsed: `d3-17`, `exact-prefix2`, `top-prefix1`; not collapsed: `exact-prefix1`, `top-prefix2`), against 1 of 7 runs rewarded by other judges (collapsed: `alt-exact-solver`; not collapsed: `d2-17`, `d1-17`, `flat-17`, `exact-prefix3`, `top-prefix3`, `top-depth1`). Runs that never updated (`exact-depth1`, `exact-depth2`) are excluded, and the exact, gated and shuffled controls are listed in the table above. The comparison is post hoc, uses one seed per arm and the arms also differ in their lower judges.
+
+What the 8 December 2026 audit changed, and why: [independent audit](../reviews/independent-audit-2026-12-08.md).
 
 - [calibrated/base](calibrated/base/learnings.md). The solver completed 20 of 32 development calculations exactly. Among 0 serialization failures, 0 contained all correct numbers as named assignments. On those same development traces, Judge 3 fixed 0 of Judge 2’s verdicts and introduced 2 errors.
 - [calibrated/d3-17](calibrated/d3-17/learnings.md). The exact checker accepted 14.1% of observed policy outputs. The assigned reward averaged 64.2%. Of 1024 rollouts, 569 received reward for an incorrect output and 56 lost reward for a correct output. 78 of 256 complete groups had identical rewards. The solver completed 3 of 32 development calculations exactly. Among 1 serialization failures, 0 contained all correct numbers as named assignments. On those same development traces, Judge 3 fixed 1 of Judge 2’s verdicts and introduced 1 errors.

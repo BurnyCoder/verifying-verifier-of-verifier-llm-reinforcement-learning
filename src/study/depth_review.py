@@ -366,8 +366,11 @@ def readme_depth(data):
         checks += (f" Prompts and outputs matched the training records for all {calls:,} calls, including the "
                    f"solver answer and preceding reports shown to each judge. Both evaluated adapter hashes matched the saved weights. "
                    f"[Transcript and weight checks](results/calibrated/diagnostics/depth-transcripts-{seed}.json)")
-    sections += ["### Could a code bug or a training seed explain it?", checks,
-                 "These checks support a training-signal explanation. The three-judge reward frequently approved "
+    sections += ["### Could a code bug explain it?", checks,
+                 "These checks rule out grading, parsing and logging bugs. They do not rule out run-to-run variance: "
+                 "each arm has one training run, so the reward rule and training noise are confounded (see "
+                 "[Run-to-run variance](#run-to-run-variance)). The checks are consistent with a training-signal "
+                 "explanation. The three-judge reward frequently approved "
                  "incorrect arithmetic and gave little preference to correct answers within a question. The checker-gated "
                  "control shows that this solver can learn with the same three judge calls when incorrect solutions receive "
                  "zero reward. The depth analysis is exploratory. The contribution of a particular stochastic update "
