@@ -195,6 +195,21 @@ def rerun_text(rerun):
     return " ".join(parts)
 
 
+def rerun_learning(data):
+    """What the rerun implies for the frozen-judge comparison, for the experiment record's learnings page."""
+    rerun, d1 = data["rerun"], data["counts"]["frozen"]["d1"].get(17)
+    if not rerun or rerun["correct"] is None or d1 is None:
+        return ""
+    gap, parent_gap = rerun["correct"] - d1, abs(rerun["parent"] - d1)
+    scores = (d1, rerun["parent"], rerun["correct"])
+    return (f"Because Judge 2 changed Judge 1's credit in {rerun['credit']['changed_credit_groups']} of "
+            f"{rerun['credit']['groups']} groups, the rerun optimized essentially the one-judge reward. It still solved "
+            f"{abs(gap)} {'more' if gap >= 0 else 'fewer'} problems than the one-judge run `winner-d1` ({d1}/32). Under "
+            f"effectively the same reward, development outcomes ranged from {min(scores)} to {max(scores)} of 32, so a "
+            f"gap between two single runs, such as the {parent_gap}-problem gap between `winner-d2` and `winner-d1`, "
+            "can arise from run-to-run variance alone.")
+
+
 def replication_text(data, root=""):
     """README, paper and learnings section; `root` prefixes repository links (``"../../"`` from reports/experiments).
 
@@ -204,7 +219,8 @@ def replication_text(data, root=""):
         return ""
     n = data["n"]
     done, scheduled = completed(data)
-    cap = (f" The owner later capped further GPU use at one hour, so {13 - scheduled} of the 13 runs were not run "
+    cap = (f" The owner later capped further GPU use at one hour, so {len(data['skipped'])} of the "
+           f"{scheduled + len(data['skipped'])} runs were not run "
            f"([GPU cap]({root}reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication))." if data["skipped"] else "")
     runs = "run has" if done == 1 else "runs have"
     text = ("### Run-level replication\n\n"
@@ -217,7 +233,7 @@ def replication_text(data, root=""):
     if new_seed_runs <= set(data["skipped"]):
         # Every seed-29 and seed-43 cell would read "not run": say so once instead of printing two empty tables.
         text += ("No seed-29 or seed-43 run was trained, so the spread within each arm, the per-seed contrasts and the "
-                 "new-seed collapse check have no data. The seed-17 counts are in the results table above.\n\n")
+                 "new-seed collapse check have no data. The seed-17 counts are in the main results table.\n\n")
     else:
         text += markdown(["Judges", "Arm", "Seed 17", "Seed 29", "Seed 43", "Mean (range)", "Collapsed at seed"],
                          spread_rows(data["counts"], data["skipped"])) + "\n\n"

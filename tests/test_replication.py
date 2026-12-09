@@ -96,6 +96,18 @@ def test_rerun_reports_initial_digest_and_first_divergence(tmp_path):
     assert rerun["credit"]["groups"] == 3 and "in 0 of 3 groups" in text
 
 
+def test_rerun_learning_compares_the_rerun_with_the_one_judge_run():
+    from study.replication import rerun_learning
+
+    data = dict(counts=dict(frozen=dict(d1={17: 18})),
+                rerun=dict(correct=32, parent=29, credit=dict(changed_credit_groups=0, groups=256)))
+    text = rerun_learning(data)
+    # 32 - 18 = 14 more; outcomes span min(18, 29, 32) to max; the parent gap is 29 - 18 = 11.
+    assert "in 0 of 256 groups" in text and "14 more problems than" in text
+    assert "from 18 to 32 of 32" in text and "11-problem gap" in text
+    assert rerun_learning(dict(counts=dict(frozen=dict(d1={17: 18})), rerun={})) == ""
+
+
 def test_decoder_check_loads_one_backend_and_skips_finished_checkpoints(tmp_path, monkeypatch):
     from study import evaluate
     from study.design import Run
