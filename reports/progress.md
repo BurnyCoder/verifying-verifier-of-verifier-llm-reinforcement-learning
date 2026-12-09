@@ -1,4 +1,4 @@
-# Progress · 2026-12-08
+# Progress · 2026-12-09
 
 23 of 32 registered training blocks have completed. 0 have completed final evaluation. Amended primary comparison is pending. Every arm uses two-add problems and demonstrated prompts.
 
