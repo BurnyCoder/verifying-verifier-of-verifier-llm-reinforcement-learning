@@ -2,7 +2,9 @@
 const byId = id => document.getElementById(id);
 let study;
 let renderedComparisons;
-const pct = n => n == null ? "—" : (100*n).toFixed(1)+"%";
+// Python's format() rounds exact ties to even (28.125 -> "28.12") but toFixed rounds them up; match the README.
+const round = (x, d) => { const y = x*10**d, r = Math.abs(y%1) === 0.5 ? 2*Math.round(y/2) : Math.round(y); return (r/10**d).toFixed(d); };
+const pct = n => n == null ? "—" : round(100*n,1)+"%";
 function drawTrend(groups, chart = byId("trend")) {
   chart.hidden = !groups.length;
   if (!groups.length) return;
@@ -143,7 +145,7 @@ function showOnline() {
       probe ? Math.round(probe.development_accuracy*probe.development_n)+"/"+probe.development_n+" at step "+probe.step : "—",
       arm.n ? arm.correct+"/"+arm.n : "Pending"]);
   }
-  byId("online-result").textContent=effect ? "The accuracy difference on the same development questions (three judges minus two) was "+(effect.delta*100).toFixed(2)+" percentage points (paired 95% interval "+effect.interval.map(x=>(100*x).toFixed(1)).join(" to ")+")." :
+  byId("online-result").textContent=effect ? "The accuracy difference on the same development questions (three judges minus two) was "+round(effect.delta*100,2)+" percentage points (paired 95% interval "+effect.interval.map(x=>round(100*x,1)).join(" to ")+")." :
     "Fresh seed-17 solver adapters receive the final judge’s verdict. The independent integer checker scores every arithmetic step.";
   const contrasts=online.three_depths?.contrasts, changes=byId("contrast-rows");
   if (contrasts) {
@@ -152,13 +154,15 @@ function showOnline() {
     byId("online-result").textContent="The matched solvers trained with one, two and three frozen judges solved "+
       arms.map(a=>a.solver+"/"+a.n).join(", ")+" development problems, respectively. "+
       (arms.every(a=>a.unanimous_solution_verdicts!=null) ? "All three graders agreed on "+agree+"/"+total+" saved answers. " : "")+
-      "The one-judge baseline was added after the deeper scores were known. The paired intervals describe these seed-17 checkpoints.";
+      "The one-judge baseline was added after the deeper scores were known. The paired intervals describe these seed-17 checkpoints."+
+      (study.replication?.rerun?.correct!=null ? " A same-seed rerun of the two-judge recipe solved "+study.replication.rerun.correct+"/"+study.replication.n+
+        ", so differences between these single runs can reflect run-to-run variance rather than the number of judges (see the variance section)." : "");
   }
   byId("online-contrasts").hidden=!contrasts;
   changes.replaceChildren();
   for (const [key,label] of [["one_minus_base","One minus starting solver"],["two_minus_one","Two minus one"],["three_minus_one","Three minus one"],["three_minus_two","Three minus two"]]) {
     const change=contrasts?.[key];
-    if (change) row(changes,[label,change.fixed,change.harmed,(100*change.delta).toFixed(2),change.interval.map(x=>(100*x).toFixed(1)).join(" to ")]);
+    if (change) row(changes,[label,change.fixed,change.harmed,round(100*change.delta,2),change.interval.map(x=>round(100*x,1)).join(" to ")]);
   }
   const selected=online.arms.find(a=>a.depth===Number(byId("online-depth").value)) ?? online.arms[0];
   byId("online-depth").value=selected.depth;
@@ -185,6 +189,46 @@ function showOnline() {
       (ex.correct[i] ? " (correct)" : " (incorrect)"),...ex.reports[i].map((r,j)=>"  Judge "+(j+1)+" wrote "+JSON.stringify(r))));
     examples.append(exampleCard(ex.expression,lines,ex.correct.includes(0)));
   }
+}
+// Role-labelled table, same-seed gradient comparisons, the rerun and the decoder check (overview, run_variance, replication).
+function showVariance() {
+  const glance=study?.glance ?? [], block=byId("variance-section");
+  block.hidden=!glance.length;
+  if (block.hidden) return;
+  const title={frozen:"Frozen Qwen3.5-4B",original:"Qwen2.5-1.5B-Instruct"}, short=k=>k.replace("new-judges/winner-","");
+  const signed=(x,d)=>(x>=0 ? "+" : "")+round(x,d), p=x=>x>=.001 ? round(x,3) : x.toExponential(1);
+  const g5=x=>String(Number(x.toPrecision(5)));  // Python's :.5g, as in the README table
+  const body=byId("glance-rows");
+  body.replaceChildren();
+  for (const r of glance) {
+    const s=r.signal, c=r.change;
+    row(body,[title[r.family],r.role,short(r.key),r.label,s ? s.mixed+"/"+s.groups : "—",
+      s ? s.gradient_updates+(s.gradient_updates<=study.few_updates ? " · almost no signal" : "") : "—",
+      r.correct==null ? "Pending" : r.correct+"/"+r.n+" ("+pct(r.correct/r.n)+")",
+      r.interval ? r.interval.map(x=>round(100*x,1)).join("–") : "—", c ? signed(100*c.delta,2) : "—",
+      c ? c.interval.map(x=>signed(100*x,1)).join(" to ") : "—", c ? p(c.mcnemar)+" ("+p(c.holm)+")" : "—"]);
+  }
+  const v=study.variance ?? {}, pairs=byId("pair-rows");
+  pairs.replaceChildren();
+  for (const family of ["frozen","original"]) for (const q of v.pairs?.[family] ?? [])
+    row(pairs,[title[family],short(q.left)+" · "+short(q.right),q.compared,q.mismatched,
+      q.first_mismatch ? "update "+q.first_mismatch.update+": "+g5(q.first_mismatch.left)+" vs "+g5(q.first_mismatch.right) : "—"]);
+  const c=v.collapse;
+  byId("collapse-note").textContent=c ? "Post hoc and exploratory: counting a run as collapsed at "+c.threshold+
+    " or fewer of 32, "+c["original Judge 3"].collapsed.length+" of "+c["original Judge 3"].arms.length+
+    " runs rewarded by the original Judge 3 collapsed, against "+c["other judge"].collapsed.length+" of "+
+    c["other judge"].arms.length+" runs rewarded by other judges. The threshold was chosen after seeing the scores." : "";
+  const rep=study.replication ?? {}, rr=rep.rerun, decoder=rep.decoder ?? [];
+  byId("rerun-note").textContent=rr?.correct!=null ? "A same-seed rerun of the frozen two-judge solver (winner-d2-17r) started from "+(rr.initial[0]===rr.initial[1] ? "the same" : "a different")+" initial adapter and first sampled different answers at update "+
+    rr.first_answer_difference+". On its own training answers Judge 2 changed Judge 1's credit in "+rr.credit.changed_credit_groups+" of "+
+    rr.credit.groups+" groups. It solved "+rr.correct+"/"+rep.n+" against "+rr.parent+"/"+rep.n+" for the original run."+
+    (rr.resumed ? " It resumed once from its update-"+rr.resumed+" checkpoint after an operating-system restart." : "")+
+    (rep.skipped?.length ? " "+rep.skipped.length+" further seed replications were not run under the owner's one-hour GPU cap." : "") :
+    "The same-seed rerun has no development result yet.";
+  byId("decoder-block").hidden=!decoder.length;
+  const dec=byId("decoder-rows");
+  dec.replaceChildren();
+  for (const d of decoder) row(dec,[d.name,d.registered+"/"+rep.n,d.plain+"/"+rep.n,signed(d.plain-d.registered,0)]);
 }
 function showNewJudges() {
   const body = byId("frozen-scores");
@@ -229,7 +273,7 @@ function showNewJudges() {
   for (const finding of newer.conversions ?? []) messages.push(finding.replace(/\.$/,""));
   if (newer.decision?.result && !study.online_solvers?.plan) messages.push(newer.decision.result);
   for (const [name, estimate] of Object.entries(newer.decision?.estimates ?? {})) {
-    const points = x => (100*x).toFixed(2);
+    const points = x => round(100*x,2);
     const outcome = name === "twins" ? "Whole evidence pairs" : "Balanced Judge 3 verdicts";
     messages.push(outcome+", candidate minus control, differed by "+points(estimate.delta)+" percentage points on "+estimate.n+
       " paired confirmation problems (95% interval "+points(estimate.ci[0])+" to "+points(estimate.ci[1])+")");
@@ -277,12 +321,13 @@ async function update() {
     if (!response.ok) throw Error(response.statusText);
     study = await response.json();
     const p=study.primary;
-    byId("primary").textContent=p.delta == null ? "Awaiting matched final checkpoints for all registered seeds." : "Three judges minus two: "+(p.delta*100).toFixed(2)+" points. 95% interval "+p.ci.map(x=>(100*x).toFixed(2)).join(" to ")+". Decision: "+p.status+".";
+    byId("primary").textContent=p.delta == null ? "Awaiting matched final checkpoints for all registered seeds." : "Three judges minus two: "+round(p.delta*100,2)+" points. 95% interval "+p.ci.map(x=>round(100*x,2)).join(" to ")+". Decision: "+p.status+".";
     byId("progress").textContent=study.runs.filter(r=>r.updates != null && !r.diagnostic && !r.supplemental).length+" of "+study.planned+" registered training blocks completed. "+(study.sealed?"Checkpoint manifest sealed.":"Final test sealed during development.");
     if (study.profile?.family) byId("progress").textContent += " Amended benchmark · "+study.profile.family+" arithmetic with "+study.profile.style+" prompts.";
     showMatched(study.matched_depth ?? []);
     showInventory();
     showOnline();
+    showVariance();
     showNewJudges();
     const trajectory=byId("depth-trajectory");
     const ready=study.profile?.family==="two-add" && ["d2-17","d3-17"].every(id=>study.runs.some(r=>r.name===id && r.completed_development));
