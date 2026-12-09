@@ -124,7 +124,7 @@ What the 8 December 2026 audit changed, and why: [independent audit](../reviews/
 
 Pre-specified in the [amendment of 8 December 2026](../../reports/amendments.md#8-december-2026--run-level-replication-and-decoder-sensitivity) before any of these runs. The owner later capped further GPU use at one hour, so 12 of the 13 runs were not run ([GPU cap](../../reports/amendments.md#8-december-2026--one-hour-gpu-cap-on-the-replication)). 1 of 1 scheduled replication run has a development result. Each count is the number of the 32 development problems with every step exact in one greedy answer. A run with 5 or fewer counts as collapsed; that threshold was set after the seed-17 runs and fixed before the new seeds.
 
-No seed-29 or seed-43 run was trained, so the spread within each arm, the per-seed contrasts and the new-seed collapse check have no data. The seed-17 counts are in the results table above.
+No seed-29 or seed-43 run was trained, so the spread within each arm, the per-seed contrasts and the new-seed collapse check have no data. The seed-17 counts are in the main results table.
 
 `winner-d2-17r` started from the same initial adapter as `winner-d2` (SHA-256 of the LoRA state). An operating-system restart interrupted it; it resumed from its update-104 checkpoint, which restores the optimizer, scheduler and random-generator state. `winner-d2` ran without a resume. Its sampled answers first differed at update 5. Before that point, 1 of 2 updates with mixed rewards logged a different gradient norm on identical inputs. On the rerun's own training answers, Judge 2 changed the relative credit Judge 1 alone would have given in 0 of 256 groups. Development: 32 of 32 against 29 of 32 for `winner-d2`.
 

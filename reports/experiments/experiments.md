@@ -134,3 +134,4 @@ The original and calibrated training comparisons use grouped reinforcement learn
 - [Hardware trial with Qwen/Qwen2.5-1.5B-Instruct at NF4](solver-fit/original-nf4/experiment.md)
 - [Hardware trial with Qwen/Qwen2.5-1.5B-Instruct at BF16](solver-fit/original-bf16/experiment.md)
 - [Hardware trial with Qwen/Qwen3.5-2B-Base at NF4](solver-fit/base-2b/experiment.md)
+- [Run-level replication and decoder check](replication/experiment.md)

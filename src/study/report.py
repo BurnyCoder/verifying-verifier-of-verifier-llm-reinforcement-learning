@@ -199,7 +199,7 @@ def collect():
                 online_solvers=online_report.collect_online(ORIGINAL_RESULTS/"new-judges"),
                 solver_fit=fit, solver_fit_assessment=online_report.fit_assessment(fit),
                 newer_judges=collect_frozen(ORIGINAL_RESULTS/"new-judges"), matched_depth=accuracy_grid(source,profile),
-                glance=glance, variance=run_variance.collect_variance(source, ORIGINAL_RESULTS, manifest, glance),
+                glance=glance, few_updates=overview.FEW_UPDATES, variance=run_variance.collect_variance(source, ORIGINAL_RESULTS, manifest, glance),
                 replication=replication.collect_replication(ORIGINAL_RESULTS, [p.key for p in population(
                     read_json(ORIGINAL_RESULTS/"calibrated/profile.json"), "dev", 32)])
                 if (ORIGINAL_RESULTS/"calibrated/profile.json").is_file() else {},
@@ -890,6 +890,15 @@ def build():
     references="\n".join(f"- [{r['name']}]({'' if r['diagnostic'] else prefix}{r['name']}/experiment.md)" for r in data["runs"])
     references+="".join(f"\n- [Original {r['name']}]({r['name']}/experiment.md)" for r in data["original_development"])
     references+="".join(f"\n- [Hardware trial with {r['model']} at {r['precision'].upper()}](solver-fit/{r['key']}/experiment.md)" for r in data["solver_fit"])
+    if data["replication"]:
+        # One generated record for the 8 December replication: the rerun, the decoder check and the runs left out.
+        atomic(experiments/"replication/experiment.md", "# Run-level replication and decoder check\n\n"
+               + replication.replication_text(data["replication"], "../../../").removeprefix("### Run-level replication\n\n"))
+        atomic(experiments/"replication/learnings.md", "# Learnings from the same-seed rerun\n\n"
+               + replication.rerun_text(data["replication"]["rerun"]) + "\n\n"
+               + replication.rerun_learning(data["replication"]) + "\n\n[Full record](experiment.md) · "
+               "[Amendments](../../amendments.md) · [Independent audit](../../reviews/independent-audit-2026-12-08.md)\n")
+        references+="\n- [Run-level replication and decoder check](replication/experiment.md)"
     methods_table=markdown(["Run","Role","Reward","Seed","Problem source","Dev. parsed","Dev. exact","Held-out exact"],methods)
     atomic(experiments/"experiments.md","# Experiment index\n\n"+online_full+ledger_links+"\n\nThe original and calibrated training comparisons use grouped reinforcement learning with one active LoRA adapter on Qwen2.5-1.5B-Instruct. The solver predicts values in signed-integer expression trees. Judges predict evidence records about earlier outputs. A parsed output supplies the required number of integers. An exact output also gets every field right. The hardware trials state the backbone and storage precision for each disposable update.\n\n"+methods_table+"\n\n[Update counts and sample sizes](../summary.md) · [Objectives and curricula](../planned-runs.md) · [Analysis protocol](../preregistration.md)\n\n"+references+"\n")
     link_to_findings = "[Frozen judge comparisons and independent confirmation](new-judges/learnings.md).\n\n" if findings else ""

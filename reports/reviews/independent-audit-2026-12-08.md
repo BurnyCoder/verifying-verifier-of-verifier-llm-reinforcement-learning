@@ -191,6 +191,11 @@ The replication was registered in [amendments.md](../amendments.md#8-december-20
 - The paper's limitations sentence now reports the rerun and the decoder range from the result files.
 - The two replication items on the to-do list are reworded to match what was run.
 
+**Plan-completion check, 9 December 2026.** A pass over every item of the audit plan found three gaps, now closed without GPU use:
+- The Pages explorer showed the frozen one-, two- and three-judge contrasts with no run-variance caveat (F1). It also had no view of the role-labelled table, the training signal (F2), the same-seed gradient comparisons or the replication. A new "Baselines, controls and run-to-run variance" section renders them from `study.json`, and the frozen-judge paragraph now cites the rerun.
+- The explorer rounded exact ties upward with `toFixed`. "Three minus one" therefore read 28.13 where the README reads +28.12 (F7). It now rounds half to even, as Python's `format` does.
+- `reports/experiments/` had no record of the rerun. `study report` now writes `reports/experiments/replication/` and links it from the experiment index.
+
 ## Reproducing the findings
 
 ```sh
